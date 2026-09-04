@@ -46,6 +46,7 @@ export default function DashboardPage() {
   const [selectedVehicle, setSelectedVehicle]   = useState<Vehicle | null>(null);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [rerouteConfirmed, setRerouteConfirmed] = useState(false);
+  const [isRerouting, setIsRerouting] = useState(false);
 
   const mapCenter: [number, number] = selectedVehicle
     ? selectedVehicle.location
@@ -60,12 +61,38 @@ export default function DashboardPage() {
   const missionAlerts = missions.filter(m => m.missionRiskAlert);
   const activeIncidents = incidents.filter(i => i.active);
 
-  const handleReroute = () => {
-    updateJourneyRoute(
-      "Southern Lowland Bypass",
-      [[26.1445, 91.7362],[26.4,92.5],[26.8,93.1],[27.0844,93.6053]],
-      28, 475
-    );
+  const handleReroute = async () => {
+    const target = selectedVehicle || vehicles.find(v => v.status === "AT_RISK" || v.status === "EMERGENCY");
+    if (!target) return;
+    setIsRerouting(true);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000"}/api/v1/optimize_route`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          origin: [target.location[1], target.location[0]], // [lon, lat]
+          destination: target.route[target.route.length - 1], // [lon, lat]
+          stops: []
+        }),
+      });
+      if (res.ok) {
+         const geojson = await res.json();
+         updateJourneyRoute(target.id, "Dynamic Hazard Bypass", geojson.geometry.coordinates, 25, target.etaMinutes + 45);
+      } else {
+         throw new Error("Backend unavailable");
+      }
+    } catch(e) {
+         // Fallback turnaround logic
+         const currentLon = target.location[1];
+         const currentLat = target.location[0];
+         updateJourneyRoute(target.id, "Fallback Turnaround Bypass", [
+           [currentLon, currentLat],
+           [currentLon - 0.05, currentLat + 0.05],
+           [currentLon + 0.1, currentLat + 0.1],
+           target.route[target.route.length - 1] // original destination
+         ], 30, target.etaMinutes + 60);
+    }
+    setIsRerouting(false);
     setRerouteConfirmed(true);
     setTimeout(() => setRerouteConfirmed(false), 4000);
   };
@@ -111,22 +138,34 @@ export default function DashboardPage() {
             </div>
             {vehicles.map(v => {
               const isSelected = selectedVehicle?.id === v.id;
+              const assignedMission = missions.find(x => x.vehicleRegistration === v.registration && x.assignedRouteLabel && x.status !== 'COMPLETE');
+              let statusText = v.status;
+              let statusColor = STATUS_DOT[v.status]?.replace("bg-","text-") || "text-slate-400";
+              let originDestText = `${v.origin} → ${v.destination}`;
+              
+              if (assignedMission) {
+                const daysAhead = Math.round((new Date(assignedMission.departureDatetime).getTime() - Date.now()) / 86400000);
+                statusText = `ASSIGNED (in ${daysAhead}d)`;
+                statusColor = "text-emerald-600";
+                originDestText = `${assignedMission.origin} → ${assignedMission.destination}`;
+              }
+
               return (
                 <button key={v.id} onClick={() => { setSelectedVehicle(isSelected ? null : v); setSelectedIncident(null); }}
                   className={`w-full text-left px-4 py-3 border-b border-black/[0.04] transition-colors ${
                     isSelected ? "bg-blue-50" : "hover:bg-slate-50"
                   }`}>
                   <div className="flex items-center gap-2">
-                    <div className={`w-2 h-2 rounded-full shrink-0 ${STATUS_DOT[v.status] || "bg-slate-300"}`} />
+                    <div className={`w-2 h-2 rounded-full shrink-0 ${assignedMission ? "bg-emerald-500" : (STATUS_DOT[v.status] || "bg-slate-300")}`} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-900 font-mono">{v.registration}</span>
-                        <span className={`text-[10px] font-medium ${STATUS_DOT[v.status]?.replace("bg-","text-") || "text-slate-400"}`}>
-                          {v.status}
+                        <span className={`text-[10px] font-medium ${statusColor}`}>
+                          {statusText}
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-500 truncate mt-0.5">{v.driver}</div>
-                      <div className="text-[10px] text-slate-400 truncate">{v.origin} → {v.destination}</div>
+                      <div className="text-[10px] text-slate-400 truncate">{originDestText}</div>
                     </div>
                   </div>
                 </button>
@@ -195,19 +234,32 @@ export default function DashboardPage() {
 
           {/* Map */}
           <div className="flex-1 rounded-xl overflow-hidden surface-raised">
-            <NERMap
-              missions={missions}
-              vehicles={vehicles}
-              incidents={incidents}
-              roadSegments={roadSegments}
-              emergencyResources={[]}
-              selectedVehicle={selectedVehicle}
-              selectedIncident={selectedIncident}
-              selectedStateCenter={mapCenter}
-              selectedStateZoom={mapZoom}
-              onSelectVehicle={v => { setSelectedVehicle(v); setSelectedIncident(null); }}
-              onSelectIncident={inc => { setSelectedIncident(inc); setSelectedVehicle(null); }}
-            />
+            {(() => {
+              let routeGeom = null;
+              if (selectedVehicle) {
+                const assignedMission = missions.find(x => x.vehicleRegistration === selectedVehicle.registration && x.assignedRouteLabel);
+                if (assignedMission) {
+                  const r = assignedMission.routeOptions.find(o => o.label === assignedMission.assignedRouteLabel);
+                  if (r) routeGeom = r.geometry;
+                }
+              }
+              return (
+                <NERMap
+                  missions={missions}
+                  vehicles={vehicles}
+                  incidents={incidents}
+                  roadSegments={roadSegments}
+                  emergencyResources={[]}
+                  selectedVehicle={selectedVehicle}
+                  selectedIncident={selectedIncident}
+                  selectedStateCenter={mapCenter}
+                  selectedStateZoom={mapZoom}
+                  routeGeometry={routeGeom}
+                  onSelectVehicle={v => { setSelectedVehicle(v); setSelectedIncident(null); }}
+                  onSelectIncident={inc => { setSelectedIncident(inc); setSelectedVehicle(null); }}
+                />
+              );
+            })()}
           </div>
 
           {/* Upcoming departures strip */}
@@ -278,9 +330,9 @@ export default function DashboardPage() {
                 })()}
 
                 <div className="space-y-2">
-                  <button onClick={handleReroute} className="btn-primary w-full text-xs flex items-center justify-center gap-1.5">
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    Approve Reroute
+                  <button onClick={handleReroute} disabled={isRerouting} className="btn-primary w-full text-xs flex items-center justify-center gap-1.5 disabled:opacity-50">
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRerouting ? "animate-spin" : ""}`} />
+                    {isRerouting ? "Calculating..." : "Approve Reroute"}
                   </button>
                   <Link href="/plan" className="btn-secondary w-full text-xs flex items-center justify-center gap-1.5">
                     <CalendarClock className="w-3.5 h-3.5" />
@@ -311,9 +363,9 @@ export default function DashboardPage() {
                     <p className="text-xs text-slate-600 leading-relaxed">{selectedIncident.description}</p>
                   </div>
                 </div>
-                <button onClick={handleReroute} className="btn-primary w-full text-xs flex items-center justify-center gap-1.5">
-                  <Navigation2 className="w-3.5 h-3.5" />
-                  Find Alternative Route
+                <button onClick={handleReroute} disabled={isRerouting} className="btn-primary w-full text-xs flex items-center justify-center gap-1.5 disabled:opacity-50">
+                  <Navigation2 className={`w-3.5 h-3.5 ${isRerouting ? "animate-spin" : ""}`} />
+                  {isRerouting ? "Routing..." : "Find Alternative Route"}
                 </button>
               </div>
             )}

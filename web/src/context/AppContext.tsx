@@ -245,7 +245,7 @@ interface AppContextType {
   setConnectivityMode: (mode: 'ONLINE' | 'LIMITED' | 'OFFLINE') => void;
   startDriverJourney: (newJourney: DriverJourney) => void;
   updateJourneyStatus: (status: DriverJourney['status']) => void;
-  updateJourneyRoute: (routeName: string, geometry: [number, number][], riskScore: number, etaMin: number) => void;
+  updateJourneyRoute: (vehicleId: string, routeName: string, geometry: [number, number][], riskScore: number, etaMin: number) => void;
   reportIncidentFromDriver: (inc: Incident) => void;
   addOfflineIncident: (inc: Partial<Incident>) => void;
   syncOfflineIncidents: () => void;
@@ -342,7 +342,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setJourney(prev => prev ? { ...prev, status } : null);
   };
 
-  const updateJourneyRoute = (routeName: string, geometry: [number, number][], riskScore: number, etaMin: number) => {
+  const updateJourneyRoute = (vehicleId: string, routeName: string, geometry: [number, number][], riskScore: number, etaMin: number) => {
     setJourney(prev => prev ? {
       ...prev,
       activeRouteName: routeName,
@@ -353,7 +353,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hazardAhead: undefined
     } : null);
 
-    setVehicles(prev => prev.map(v => v.registration === 'AS-01-GC-4921' ? {
+    setVehicles(prev => prev.map(v => v.id === vehicleId ? {
       ...v,
       currentRoad: routeName,
       route: geometry,

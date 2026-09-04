@@ -1,0 +1,247 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+
+    
+
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "CRITICAL", "name": "Sela Pass Blockage", "road": "NH-13", "state": "Arunachal Pradesh" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.794, 27.416], [91.812, 27.416], [91.812, 27.432], [91.794, 27.432], [91.794, 27.416]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "CRITICAL", "name": "NH-10 Dikchu Slide", "road": "NH-10", "state": "Sikkim" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [88.633, 27.298], [88.651, 27.298], [88.651, 27.316], [88.633, 27.316], [88.633, 27.298]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "HIGH", "name": "Bomdila Hill Slide", "road": "NH-13", "state": "Arunachal Pradesh" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [92.394, 27.258], [92.418, 27.258], [92.418, 27.278], [92.394, 27.278], [92.394, 27.258]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "HIGH", "name": "Cherrapunji Slope Collapse", "road": "Shillong-Cherrapunji Road", "state": "Meghalaya" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.714, 25.258], [91.734, 25.258], [91.734, 25.278], [91.714, 25.278], [91.714, 25.258]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "MODERATE", "name": "Shillong Peak Road Slide", "road": "SH-5", "state": "Meghalaya" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.864, 25.562], [91.882, 25.562], [91.882, 25.576], [91.864, 25.576], [91.864, 25.562]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "HIGH", "name": "Dzukou Valley Access Slide", "road": "Viswema-Jakhama Road", "state": "Nagaland" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [93.802, 25.530], [93.824, 25.530], [93.824, 25.550], [93.802, 25.550], [93.802, 25.530]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "MODERATE", "name": "Seppa District Erosion", "road": "NH-13 Seppa Sector", "state": "Arunachal Pradesh" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [93.002, 27.318], [93.024, 27.318], [93.024, 27.336], [93.002, 27.336], [93.002, 27.318]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "MODERATE", "name": "Champhai Hill Collapse", "road": "NH-54 Champhai section", "state": "Mizoram" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [93.312, 23.456], [93.336, 23.456], [93.336, 23.474], [93.312, 23.474], [93.312, 23.456]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "HIGH", "name": "Manipur Hills Slide Cluster", "road": "NH-37 Imphal sector", "state": "Manipur" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [93.582, 24.488], [93.608, 24.488], [93.608, 24.512], [93.582, 24.512], [93.582, 24.488]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "MODERATE", "name": "Jampui Hills Erosion", "road": "Kanchanpur-Jampui Road", "state": "Tripura" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [92.224, 24.128], [92.248, 24.128], [92.248, 24.146], [92.224, 24.146], [92.224, 24.128]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "HIGH", "name": "Assam-Meghalaya Escarpment Slide", "road": "Guwahati-Shillong Old Road", "state": "Meghalaya" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [91.492, 25.692], [91.516, 25.692], [91.516, 25.712], [91.492, 25.712], [91.492, 25.692]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "landslide", "severity": "MODERATE", "name": "Gangtok South Slope", "road": "Gangtok Bypass", "state": "Sikkim" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [88.594, 27.196], [88.618, 27.196], [88.618, 27.216], [88.594, 27.216], [88.594, 27.196]
+        ]]
+      }
+    },
+
+    
+
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "flood", "severity": "CRITICAL", "name": "Brahmaputra Overbank - Kaziranga Corridor", "state": "Assam" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [93.100, 26.540], [93.520, 26.540], [93.520, 26.720], [93.100, 26.720], [93.100, 26.540]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "flood", "severity": "HIGH", "name": "Barak Valley Inundation - Silchar", "road": "NH-6 Silchar bypass", "state": "Assam" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [92.680, 24.720], [92.920, 24.720], [92.920, 24.880], [92.680, 24.880], [92.680, 24.720]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "flood", "severity": "HIGH", "name": "Dhemaji Flood Plain", "road": "NH-15 Dhemaji sector", "state": "Assam" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [94.540, 27.460], [94.720, 27.460], [94.720, 27.580], [94.540, 27.580], [94.540, 27.460]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "flood", "severity": "MODERATE", "name": "Imphal Valley Waterlogging", "road": "Imphal Ring Road", "state": "Manipur" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [93.860, 24.800], [93.980, 24.800], [93.980, 24.880], [93.860, 24.880], [93.860, 24.800]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "flood", "severity": "HIGH", "name": "Teesta River Flash Flood Zone", "road": "NH-10 Kalimpong-Rangpo", "state": "West Bengal" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [88.520, 27.060], [88.580, 27.060], [88.580, 27.140], [88.520, 27.140], [88.520, 27.060]
+        ]]
+      }
+    },
+
+    
+
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "violence", "severity": "CRITICAL", "name": "Churachandpur District Unrest Zone", "state": "Manipur", "advisory": "Armed conflict reported - avoid civilian movement through area" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [93.620, 24.280], [93.760, 24.280], [93.760, 24.400], [93.620, 24.400], [93.620, 24.280]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "violence", "severity": "HIGH", "name": "Mokokchung-Wokha Insurgency Corridor", "state": "Nagaland", "advisory": "Active insurgent activity reported on hill roads - escort required" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [94.440, 26.260], [94.620, 26.260], [94.620, 26.440], [94.440, 26.440], [94.440, 26.260]
+        ]]
+      }
+    },
+
+    
+
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "muddy_road", "severity": "HIGH", "name": "NH-27 Jiribam-Imphal Muddy Section", "road": "NH-27", "state": "Manipur", "condition": "Road surface washed out - 4WD only" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [93.120, 24.780], [93.260, 24.720], [93.420, 24.680], [93.580, 24.720], [93.720, 24.780]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "muddy_road", "severity": "MODERATE", "name": "Aizawl-Champhai Interior Track", "road": "SH-1 Mizoram", "state": "Mizoram", "condition": "Unpaved section deeply rutted after monsoon" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [92.720, 23.720], [92.880, 23.600], [93.040, 23.520], [93.200, 23.480], [93.320, 23.460]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "muddy_road", "severity": "HIGH", "name": "Arunachal Frontier Track - Tuting Sector", "road": "Tuting Frontier Road", "state": "Arunachal Pradesh", "condition": "Temporary road through riverbed - impassable above 8 tonnes" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [95.020, 28.840], [95.100, 28.760], [95.180, 28.680], [95.240, 28.580], [95.300, 28.480]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "hazard_type": "muddy_road", "severity": "MODERATE", "name": "Assam-Meghalaya Forest Connector Road", "road": "Tura-Dalu Border Road", "state": "Meghalaya", "condition": "Laterite surface - slippery in rain, 15 km stretch" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [90.180, 25.560], [90.300, 25.500], [90.440, 25.460], [90.580, 25.420], [90.700, 25.380]
+        ]
+      }
+    }
+  ]
+}

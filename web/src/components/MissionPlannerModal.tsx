@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { Mission, CargoCategory, RouteFeasibility, MissionRouteOption } from "@/context/AppContext";
 import {
@@ -103,6 +104,7 @@ async function fetchValhallaRoute(
 
 export default function MissionPlannerModal({ onClose, inline, onRouteSelected }: Props) {
   const { addMission, assignMissionRoute } = useApp();
+  const router = useRouter();
 
   type Step = "FORM" | "ANALYZING" | "ROUTES" | "DONE";
   const [step, setStep] = useState<Step>("FORM");
@@ -202,7 +204,8 @@ export default function MissionPlannerModal({ onClose, inline, onRouteSelected }
 
     addMission(mission);
     assignMissionRoute(mission.id, selectedRouteLabel);
-    setStep("DONE");
+    router.push("/dashboard");
+    if (onClose) onClose();
   };
 
   return (

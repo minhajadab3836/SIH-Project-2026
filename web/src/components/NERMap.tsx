@@ -1,25 +1,7 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Navigation2, Loader2, X } from "lucide-react";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
-
-async function nominatimGeocode(place: string): Promise<[number, number] | null> {
-  try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(place)}&countrycodes=in&format=json&limit=1`,
-      { headers: { "Accept-Language": "en" } }
-    );
-    const data = await res.json();
-    if (data && data.length > 0) {
-      return [parseFloat(data[0].lon), parseFloat(data[0].lat)];
-    }
-  } catch (e) {
-    console.error("Geocoding failed:", e);
-  }
-  return null;
-}
 
 /** Normalize a raw coord array to guaranteed [lon, lat] pairs, filtering invalid ones. */
 function normalizeCoords(raw: any[]): [number, number][] {
@@ -52,19 +34,17 @@ export default function NERMap(props: {
 }) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const mapLoaded = useRef(false);
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
 
-  // Route planner state
-  const [origin, setOrigin] = useState("");
-  const [destination, setDestination] = useState("");
-  const [isRouting, setIsRouting] = useState(false);
-  const [routeError, setRouteError] = useState<string | null>(null);
-  const [routeInfo, setRouteInfo] = useState<{ points: number } | null>(null);
+
+
+  const hoverPopup = useRef<maplibregl.Popup | null>(null);
+
 
   // ── Core helper: draw any route onto the map ──────────────────
   const drawRoute = useCallback((rawCoords: any[], sourceId: string, color: string) => {
     const m = mapRef.current;
-    if (!m || !mapLoaded.current) {
+    if (!m || !isMapLoaded) {
       console.warn("[NERMap] drawRoute called before map ready, sourceId:", sourceId);
       return;
     }
@@ -136,7 +116,7 @@ export default function NERMap(props: {
     m.addControl(new maplibregl.NavigationControl(), "top-right");
     m.addControl(new maplibregl.ScaleControl(), "bottom-right");
     m.on("load", () => {
-      mapLoaded.current = true;
+      setIsMapLoaded(true);
       console.log("[NERMap] Map loaded ✓");
 
       // Draw anything already queued via props
@@ -213,19 +193,22 @@ export default function NERMap(props: {
 
   // ── 3. Draw route from parent prop ───────────────────────────
   useEffect(() => {
-    if (!props.routeGeometry) return;
-    if (!mapLoaded.current) {
+    if (!props.routeGeometry) {
+      clearRoute("prop-route");
+      return;
+    }
+    if (!isMapLoaded) {
       console.log("[NERMap] routeGeometry set but map not loaded yet — will draw on load");
       return;
     }
     console.log("[NERMap] routeGeometry prop changed → drawing route");
     drawRoute(props.routeGeometry, "prop-route", "#2563eb");
-  }, [props.routeGeometry, drawRoute]);
+  }, [props.routeGeometry, drawRoute, clearRoute, isMapLoaded]);
 
   // ── 4. Draw missions ─────────────────────────────────────────
   useEffect(() => {
     const m = mapRef.current;
-    if (!m || !mapLoaded.current || !props.missions) return;
+    if (!m || !isMapLoaded || !props.missions) return;
     const features = props.missions
       .filter((mi) => mi.assignedRouteLabel)
       .map((mi) => {
@@ -240,111 +223,174 @@ export default function NERMap(props: {
     const geojson: any = { type: "FeatureCollection", features };
     if (m.getSource("missions-source")) {
       (m.getSource("missions-source") as maplibregl.GeoJSONSource).setData(geojson);
-    } else {
+      } else {
       m.addSource("missions-source", { type: "geojson", data: geojson });
       m.addLayer({ id: "missions-line", type: "line", source: "missions-source",
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": "#f59e0b", "line-width": 4, "line-dasharray": [2, 2] } });
     }
-  }, [props.missions]);
+  }, [props.missions, isMapLoaded]);
 
-  // ── Route planner: geocode → backend → draw ───────────────────
-  const handleCalculateRoute = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!origin.trim() || !destination.trim()) return;
-    setIsRouting(true);
-    setRouteError(null);
-    setRouteInfo(null);
+  // ── 5. Draw active vehicle routes & locations ───────────────────
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !isMapLoaded || !props.vehicles) return;
 
-    try {
-      const [originCoords, destCoords] = await Promise.all([
-        nominatimGeocode(origin),
-        nominatimGeocode(destination),
-      ]);
-      if (!originCoords) throw new Error(`Could not find: "${origin}"`);
-      if (!destCoords) throw new Error(`Could not find: "${destination}"`);
-
-      // Place start/end markers
-      const m = mapRef.current;
-      if (m) {
-        new maplibregl.Marker({ color: "#22c55e" }).setLngLat(originCoords)
-          .setPopup(new maplibregl.Popup().setText(`Start: ${origin}`)).addTo(m);
-        new maplibregl.Marker({ color: "#ef4444" }).setLngLat(destCoords)
-          .setPopup(new maplibregl.Popup().setText(`End: ${destination}`)).addTo(m);
-      }
-
-      const res = await fetch(`${BACKEND_URL}/api/v1/optimize_route`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ origin: originCoords, destination: destCoords, stops: [] }),
+    if (!hoverPopup.current) {
+      hoverPopup.current = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        maxWidth: "300px"
       });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.detail || "Backend error"); }
-
-      const geojson = await res.json();
-      const rawCoords = geojson.geometry?.coordinates ?? [];
-      if (rawCoords.length < 2) throw new Error("No route found between these points.");
-
-      clearRoute("user-route");
-      drawRoute(rawCoords, "user-route", "#2563eb");
-      setRouteInfo({ points: rawCoords.length });
-    } catch (err: any) {
-      setRouteError(err.message || "Routing failed.");
-    } finally {
-      setIsRouting(false);
     }
-  };
+    const popup = hoverPopup.current;
+
+    const handleMouseEnter = (e: any) => {
+      m.getCanvas().style.cursor = 'pointer';
+      const feature = e.features[0];
+      const p = feature.properties;
+      const html = `
+        <div style="padding: 4px; font-family: sans-serif; min-width: 180px;">
+          <div style="font-size: 13px; font-weight: bold; margin-bottom: 4px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
+            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${
+              p.status === 'NORMAL' ? '#3b82f6' : 
+              p.status === 'DELAYED' ? '#f59e0b' : 
+              p.status === 'AT_RISK' ? '#f97316' : 
+              p.status === 'EMERGENCY' ? '#ef4444' : '#94a3b8'
+            }; margin-right: 4px;"></span>
+            ${p.registration || 'Unknown'}
+          </div>
+          <div style="font-size: 11px; margin-bottom: 2px;"><strong>Driver:</strong> ${p.driver || '-'}</div>
+          <div style="font-size: 11px; margin-bottom: 2px;"><strong>Route:</strong> ${p.origin || '-'} &rarr; ${p.destination || '-'}</div>
+          <div style="font-size: 11px; margin-bottom: 2px;"><strong>Speed:</strong> ${p.speedKmh || 0} km/h</div>
+          <div style="font-size: 11px;"><strong>ETA:</strong> ${p.etaMinutes || 0} mins</div>
+        </div>
+      `;
+      if (e.lngLat) popup.setLngLat(e.lngLat).setHTML(html).addTo(m);
+    };
+
+    const handleMouseLeave = () => {
+      m.getCanvas().style.cursor = '';
+      popup.remove();
+    };
+
+    // Build routes GeoJSON
+    const routeFeatures = props.vehicles
+      .filter((v: any) => v.route && v.route.length >= 2)
+      .map((v: any) => {
+        const coords = normalizeCoords(v.route);
+        if (coords.length < 2) return null;
+        return {
+          type: "Feature",
+          properties: { ...v, isVehicleRoute: true },
+          geometry: { type: "LineString", coordinates: coords }
+        };
+      })
+      .filter(Boolean);
+
+    const routesGeoJSON: any = { type: "FeatureCollection", features: routeFeatures };
+
+    if (m.getSource("vehicle-routes")) {
+      (m.getSource("vehicle-routes") as maplibregl.GeoJSONSource).setData(routesGeoJSON);
+    } else {
+      m.addSource("vehicle-routes", { type: "geojson", data: routesGeoJSON });
+      m.addLayer({
+        id: "vehicle-routes-line",
+        type: "line",
+        source: "vehicle-routes",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#3b82f6", "line-width": 4, "line-opacity": 0.6 }
+      });
+      m.on('mouseenter', 'vehicle-routes-line', handleMouseEnter);
+      m.on('mouseleave', 'vehicle-routes-line', handleMouseLeave);
+    }
+
+    // Build locations GeoJSON
+    const locationFeatures = props.vehicles
+      .filter((v: any) => v.location)
+      .map((v: any) => {
+        const coords = normalizeCoords([v.location]);
+        if (coords.length < 1) return null;
+        return {
+          type: "Feature",
+          properties: { ...v, isVehicleMarker: true },
+          geometry: { type: "Point", coordinates: coords[0] }
+        };
+      })
+      .filter(Boolean);
+
+    const locGeoJSON: any = { type: "FeatureCollection", features: locationFeatures };
+
+    if (m.getSource("vehicle-locations")) {
+      (m.getSource("vehicle-locations") as maplibregl.GeoJSONSource).setData(locGeoJSON);
+    } else {
+      m.addSource("vehicle-locations", { type: "geojson", data: locGeoJSON });
+      
+      m.addLayer({
+        id: "vehicle-locations-casing",
+        type: "circle",
+        source: "vehicle-locations",
+        paint: { "circle-radius": 8, "circle-color": "#ffffff" }
+      });
+
+      m.addLayer({
+        id: "vehicle-locations-circle",
+        type: "circle",
+        source: "vehicle-locations",
+        paint: {
+          "circle-radius": 6,
+          "circle-color": [
+            "match", ["get", "status"],
+            "NORMAL", "#3b82f6",
+            "DELAYED", "#f59e0b",
+            "AT_RISK", "#f97316",
+            "EMERGENCY", "#ef4444",
+            "#94a3b8"
+          ]
+        }
+      });
+
+      m.on('mouseenter', 'vehicle-locations-circle', handleMouseEnter);
+      m.on('mouseleave', 'vehicle-locations-circle', handleMouseLeave);
+    }
+  }, [props.vehicles, isMapLoaded]);
+
+
+
 
   return (
     <div className="relative w-full h-full min-h-[400px]">
-      {/* Route Planner Panel */}
-      <div className="absolute top-3 left-3 z-10 w-72 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
-        <div className="px-3 py-2 bg-slate-900 text-white text-xs font-bold font-mono flex items-center gap-2">
-          <Navigation2 className="w-3.5 h-3.5 text-blue-400" />
-          ROUTE PLANNER
-        </div>
-        <form onSubmit={handleCalculateRoute} className="p-3 space-y-2">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-green-500 shrink-0" />
-              <input type="text" placeholder="Origin (e.g. Guwahati)"
-                className="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-slate-800"
-                value={origin} onChange={(e) => setOrigin(e.target.value)} />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-red-500 shrink-0" />
-              <input type="text" placeholder="Destination (e.g. Shillong)"
-                className="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-blue-500 text-slate-800"
-                value={destination} onChange={(e) => setDestination(e.target.value)} />
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button type="submit" disabled={isRouting || !origin || !destination}
-              className="flex-1 flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-300 text-white text-xs font-bold rounded-lg py-1.5 transition-colors">
-              {isRouting
-                ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Routing…</>
-                : <><Navigation2 className="w-3.5 h-3.5" />Get Safe Route</>}
-            </button>
-            {routeInfo && (
-              <button type="button" onClick={() => { clearRoute("user-route"); setRouteInfo(null); setRouteError(null); }}
-                className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-600 transition-colors">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-          {routeError && (
-            <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">{routeError}</div>
-          )}
-          {routeInfo && (
-            <div className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              Safe route drawn · {routeInfo.points} waypoints · Hazards avoided
-            </div>
-          )}
-        </form>
-      </div>
+
 
       {/* Map Container */}
       <div ref={mapContainer} className="w-full h-full rounded-xl" />
+
+      {/* Hazards Legend */}
+      <div className="absolute bottom-10 right-2 z-10 bg-white/95 backdrop-blur shadow-md border border-slate-200 rounded-lg p-3 w-44 text-[11px] pointer-events-none">
+        <div className="font-bold text-slate-800 mb-2 border-b border-slate-100 pb-1 uppercase tracking-wider">Hazard Map</div>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2.5">
+            <span className="w-3 h-3 rounded bg-[#3b82f6] border border-[#1d4ed8] opacity-80 shrink-0"></span>
+            <span className="text-slate-600 font-medium">Flood</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="w-3 h-3 rounded bg-[#f97316] border border-[#c2410c] opacity-80 shrink-0"></span>
+            <span className="text-slate-600 font-medium">Landslide</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="w-3 h-3 rounded bg-[#a855f7] border border-[#7e22ce] opacity-80 shrink-0"></span>
+            <span className="text-slate-600 font-medium">Violence / Unrest</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="w-3 h-3 rounded bg-[#ef4444] border border-[#dc2626] opacity-80 shrink-0"></span>
+            <span className="text-slate-600 font-medium">Other Hazard</span>
+          </div>
+          <div className="flex items-center gap-2.5 pt-1.5 mt-1.5 border-t border-slate-100">
+            <span className="w-3 h-0 border-t-[3px] border-dashed border-[#d97706] shrink-0"></span>
+            <span className="text-slate-600 font-medium">Muddy / Bad Road</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,60 @@
+# NER Smart Logistics Platform - Setup Guide
+
+Welcome to the NER Smart Logistics Platform repository. Since several environment and dependency files are ignored by git, follow these steps after cloning the repository to get the application running locally.
+
+## 1. Environment Variables
+You need to set up environment variables for both the root and the web frontend.
+
+### Root Backend Environment
+Copy the example environment file to create your own:
+```bash
+cp .env.example .env
+```
+
+### Web Frontend Environment
+The interactive map on the frontend requires a Mapbox token. Create a `.env.local` file inside the `web` directory:
+```bash
+cd web
+touch .env.local
+```
+Add the following content to `web/.env.local` (replace the token with your own Mapbox token if you have one):
+```env
+NEXT_PUBLIC_MAPBOX_TOKEN=pk.eyJ1IjoibWluaGFqMzgzNiIsImEiOiJjbXRkZmZwYTMwbWp5MnpzYzM1eGd3cDVxIn0.WdhCnDAz3JUHaMWOBbsphw
+NEXT_PUBLIC_BACKEND_URL=http://localhost:8000
+```
+
+## 2. Backend Setup (FastAPI)
+Set up your Python virtual environment and install dependencies. From the root of the repository:
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate  # On Windows use: venv\Scripts\activate
+
+# Install dependencies
+pip install -r requirements.txt
+cd ..
+```
+
+## 3. Frontend Setup (Next.js)
+Install the Node.js packages required for the web command center:
+```bash
+cd web
+npm install
+cd ..
+```
+
+## 4. Running the Application
+A unified startup script (`start.sh`) is provided to launch both the backend and frontend simultaneously. 
+
+Make the script executable (Mac/Linux only):
+```bash
+chmod +x start.sh
+```
+
+Run the script:
+```bash
+./start.sh
+```
+
+- The Web Command Center will be available at: http://localhost:3000
+- The Backend API documentation will be available at: http://localhost:8000/docs

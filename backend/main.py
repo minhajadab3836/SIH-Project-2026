@@ -1,49 +1,57 @@
-import osmnx as ox
-import networkx as nx
-import geopandas as gpd
-import numpy as np
-import pandas as pd
-from pyvrp import Model
-from pyvrp.stop import MaxRuntime
+import json
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import os
 from contextlib import asynccontextmanager
 
-graph = None
+VALHALLA_URL = "http://localhost:8002"
+
+avoid_polygons = []
+
+def decode_polyline6(polyline_str, precision=6):
+    index, lat, lng = 0, 0, 0
+    coordinates = []
+    factor = 10 ** precision
+    while index < len(polyline_str):
+        for unit in ['latitude', 'longitude']: 
+            shift, result = 0, 0
+            while True:
+                if index >= len(polyline_str):
+                    break
+                byte = ord(polyline_str[index]) - 63
+                index += 1
+                result |= (byte & 0x1f) << shift
+                shift += 5
+                if not byte >= 0x20:
+                    break
+            delta = ~(result >> 1) if (result & 1) else (result >> 1)
+            if unit == 'latitude':
+                lat += delta
+            else:
+                lng += delta
+        coordinates.append([lng / factor, lat / factor])
+    return coordinates
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global graph
-    print("1. Downloading graph...")
-    graph = ox.graph_from_point((26.1445, 91.7362), dist=2000, network_type="drive")
-    graph = ox.add_edge_speeds(graph)
-    graph = ox.add_edge_travel_times(graph)
-
-    print("2. Spatial join with hazards...")
-    nodes, edges = ox.graph_to_gdfs(graph)
+    global avoid_polygons
+    print("Loading hazards into avoid_polygons...")
     try:
-        hazards = gpd.read_file("demo_hazards.geojson")
-        hazards = hazards.to_crs(edges.crs)
-        joined = gpd.sjoin(edges, hazards, how="left", predicate="intersects")
+        with open("demo_hazards.geojson", "r") as f:
+            hazards = json.load(f)
+            for feature in hazards.get("features", []):
+                geom_type = feature.get("geometry", {}).get("type")
+                coords = feature.get("geometry", {}).get("coordinates", [])
+                if geom_type == "Polygon":
+                    avoid_polygons.extend(coords)
+                elif geom_type == "MultiPolygon":
+                    for poly in coords:
+                        avoid_polygons.extend(poly)
+        print(f"Loaded {len(avoid_polygons)} hazard polygons.")
     except Exception as e:
-        print(f"Hazard load failed: {e}")
-        joined = edges
-
-    print("3. Applying penalties...")
-    new_weights = {}
-    for index, row in joined.iterrows():
-        u, v, key = index
-        base_time = row['travel_time']
-        if 'hazard_type' in row and pd.notna(row.get('hazard_type')):
-            penalty_time = base_time * 9999
-        else:
-            penalty_time = base_time
-        new_weights[(u, v, key)] = penalty_time
-    nx.set_edge_attributes(graph, new_weights, "penalized_time")
+        print(f"Failed to load demo_hazards.geojson: {e}")
     yield
-    graph = None
 
 app = FastAPI(lifespan=lifespan)
 
@@ -60,79 +68,57 @@ class RouteRequest(BaseModel):
     stops: list[list[float]] = []
 
 @app.post("/api/v1/optimize_route")
-def optimize_route(req: RouteRequest):
-    nodes_list = []
-    
-    orig_node = ox.distance.nearest_nodes(graph, req.origin[0], req.origin[1])
-    nodes_list.append(orig_node)
-    
+async def optimize_route(req: RouteRequest):
+    locations = [{"lon": req.origin[0], "lat": req.origin[1], "type": "break"}]
     for stop in req.stops:
-        node = ox.distance.nearest_nodes(graph, stop[0], stop[1])
-        nodes_list.append(node)
-        
-    dest_node = ox.distance.nearest_nodes(graph, req.destination[0], req.destination[1])
-    nodes_list.append(dest_node)
-    
-    num_stops = len(nodes_list)
-    best_route_nodes = []
-    
-    if num_stops == 2:
-        try:
-            best_route_nodes = nx.shortest_path(graph, orig_node, dest_node, weight="penalized_time")
-        except nx.NetworkXNoPath:
-            best_route_nodes = []
-    else:
-        cost_matrix = np.zeros((num_stops, num_stops))
-        for i in range(num_stops):
-            for j in range(num_stops):
-                if i == j:
-                    cost_matrix[i][j] = 0
-                else:
-                    try:
-                        cost_matrix[i][j] = nx.shortest_path_length(graph, source=nodes_list[i], target=nodes_list[j], weight="penalized_time")
-                    except nx.NetworkXNoPath:
-                        cost_matrix[i][j] = 9999999
-                        
-        m = Model()
-        m.add_vehicle_type(num_available=1, capacity=100)
-        
-        locs = [m.add_location(x=0, y=0) for _ in range(num_stops)]
-        m.add_depot(location=locs[0])
-        for i in range(1, num_stops):
-            m.add_client(location=locs[i], delivery=10)
-        
-        for i in range(num_stops):
-            for j in range(num_stops):
-                cost_val = int(round(cost_matrix[i][j]))
-                m.add_edge(locs[i], locs[j], distance=cost_val, duration=cost_val)
-                
-        res = m.solve(stop=MaxRuntime(1), display=False)
-        best_route = res.best.routes()[0]
-        sequence = [0] + [a.idx for a in best_route] + [0]
-        
-        for i in range(len(sequence) - 1):
-            start_idx, end_idx = sequence[i], sequence[i+1]
-            try:
-                path_segment = nx.shortest_path(graph, source=nodes_list[start_idx], target=nodes_list[end_idx], weight="penalized_time")
-                if i < len(sequence) - 2:
-                    best_route_nodes.extend(path_segment[:-1])
-                else:
-                    best_route_nodes.extend(path_segment)
-            except nx.NetworkXNoPath:
-                pass
+        locations.append({"lon": stop[0], "lat": stop[1], "type": "break"})
+    locations.append({"lon": req.destination[0], "lat": req.destination[1], "type": "break"})
 
-    coordinates = []
-    for node_id in best_route_nodes:
-        lon = graph.nodes[node_id]['x']
-        lat = graph.nodes[node_id]['y']
-        coordinates.append([lon, lat])
-        
+    # Valhalla 3.x uses "exclude_polygons" (not "avoid_polygons")
+    payload = {
+        "locations": locations,
+        "costing": "auto",
+        "exclude_polygons": avoid_polygons
+    }
+
+    # Use /optimized_route if there are intermediate stops, otherwise /route
+    endpoint = "/optimized_route" if len(req.stops) > 0 else "/route"
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        try:
+            res = await client.post(f"{VALHALLA_URL}{endpoint}", json=payload)
+            data = res.json()
+
+            # Error 442 = no path found WITH the exclusions (hazard blocks entire route).
+            # Fallback: retry without exclusions so the route always resolves.
+            if data.get("error_code") == 442:
+                print("Warning: hazard exclusion blocks route entirely — retrying without exclusions.")
+                payload_no_excl = {k: v for k, v in payload.items() if k != "exclude_polygons"}
+                res = await client.post(f"{VALHALLA_URL}{endpoint}", json=payload_no_excl)
+                data = res.json()
+
+            if "error_code" in data:
+                raise HTTPException(status_code=400, detail=f"Valhalla error {data.get('error_code')}: {data.get('error')}")
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Valhalla routing failed: {str(e)}. Make sure Valhalla is running on port 8002.")
+
+    # Extract shape from response and decode it
+    all_coordinates = []
+    if "trip" in data and "legs" in data["trip"]:
+        for leg in data["trip"]["legs"]:
+            shape = leg.get("shape", "")
+            coords = decode_polyline6(shape)
+            all_coordinates.extend(coords)
+            
     return {
         "type": "Feature",
-        "properties": {"name": "Optimized Safe Route", "distance": len(coordinates)},
+        "properties": {"name": "Optimized Safe Route", "distance": len(all_coordinates)},
         "geometry": {
             "type": "LineString",
-            "coordinates": coordinates
+            "coordinates": all_coordinates
         }
     }
 

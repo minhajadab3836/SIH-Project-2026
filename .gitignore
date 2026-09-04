@@ -27,3 +27,9 @@ build/
 # DB
 *.sqlite
 *.db
+
+# Python Virtual Environment
+backend/venv/
+
+# Large Data Files
+valhalla_data/

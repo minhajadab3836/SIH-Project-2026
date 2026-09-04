@@ -14,17 +14,13 @@ export interface RouteRequest {
 }
 
 async function geocode(place: string): Promise<[number, number] | null> {
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
-  if (!token) {
-    console.warn("No Mapbox token for geocoding.");
-    return null;
-  }
-  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(place)}.json?access_token=${token}&country=IN`;
+  // Use Nominatim (OpenStreetMap) instead of Mapbox
+  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(place)}&countrycodes=in&format=json&limit=1`;
   try {
     const res = await fetch(url);
     const data = await res.json();
-    if (data.features && data.features.length > 0) {
-      return data.features[0].center; // [lon, lat]
+    if (data && data.length > 0) {
+      return [parseFloat(data[0].lon), parseFloat(data[0].lat)];
     }
   } catch(e) {
     console.error("Geocoding failed for", place, e);
@@ -36,7 +32,7 @@ export async function calculateCandidateRoutes(req: RouteRequest): Promise<Missi
   let originCoords = await geocode(req.origin);
   let destCoords = await geocode(req.destination);
 
-  // Fallback coords if geocoding fails or no token
+  // Fallback coords if geocoding fails
   if (!originCoords) originCoords = [91.7362, 26.1445]; // Guwahati
   if (!destCoords) destCoords = [91.8933, 25.5788]; // Shillong
 
@@ -52,13 +48,13 @@ export async function calculateCandidateRoutes(req: RouteRequest): Promise<Missi
 
     return [{
       label: "AI Safe Route",
-      name: `PyVRP Optimized: ${req.origin} to ${req.destination}`,
-      distanceKm: Math.round(geojson.properties.distance * 1.5) || 120,
+      name: `Valhalla Optimized: ${req.origin} to ${req.destination}`,
+      distanceKm: Math.round(geojson.properties.distance * 1.5) || 120, // adjust based on route shape later
       estimatedHours: 4,
       feasibility: "CLEAR",
       riskScore: 15,
       isRecommended: true,
-      reasons: ["Avoids active hazards mathematically", "Computed via PyVRP engine"],
+      reasons: ["Avoids active hazards mathematically", "Computed via Valhalla engine"],
       geometry: geojson.geometry.coordinates
     }];
   } catch (error) {

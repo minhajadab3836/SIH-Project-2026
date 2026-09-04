@@ -1,0 +1,17 @@
+export type Vehicle = any;
+export type Incident = any;
+export type NERStateData = any;
+export const WEATHER_DATA: any[] = [];
+export const TERRAIN_PROFILES: any[] = [];
+export const EMERGENCY_RESOURCES: any[] = [];
+export const generateDemoVehicles = () => [];
+export const generateDemoIncidents = () => [];
+export const NER_STATES_DATA: any[] = [];
+export const INITIAL_VEHICLES: any[] = [];
+export const INITIAL_INCIDENTS: any[] = [];
+export const ROAD_SEGMENTS: any[] = [];
+export const getVehicleRiskCategory = (v: any): FleetRiskCategory => "NORMAL";
+export const getVehicleRiskCause = (...args: any[]): any => ({ isDisrupted: false, description: "" });
+export type RoadSegment = any;
+export type EmergencyResource = any;
+export type FleetRiskCategory = "NORMAL" | "LOW_RISK" | "MODERATE_RISK" | "HIGH_RISK" | "EMERGENCY" | "OFFLINE";

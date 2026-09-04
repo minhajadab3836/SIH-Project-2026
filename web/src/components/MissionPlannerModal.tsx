@@ -8,7 +8,7 @@ import {
   Info, AlertTriangle, CloudRain, Mountain, Shield, ChevronDown, ChevronUp
 } from "lucide-react";
 
-interface Props { onClose: () => void; inline?: boolean; }
+interface Props { onClose: () => void; inline?: boolean; onRouteSelected?: (geometry: any) => void; }
 
 // ── NER Fleet Data ──────────────────────────────────────────────────
 export const NER_FLEET = [
@@ -174,7 +174,7 @@ function futureDate(days: number) {
   return d.toISOString().split("T")[0];
 }
 
-export default function MissionPlannerModal({ onClose, inline }: Props) {
+export default function MissionPlannerModal({ onClose, inline, onRouteSelected }: Props) {
   const { addMission, assignMissionRoute } = useApp();
 
   type Step = "FORM" | "ANALYZING" | "ROUTES" | "DONE";
@@ -195,7 +195,11 @@ export default function MissionPlannerModal({ onClose, inline }: Props) {
   const [showWhy, setShowWhy]         = useState(false);
 
   const corridorKey = `${origin} → ${destination}`;
-  const template    = CORRIDORS[corridorKey];
+    const template    = CORRIDORS[corridorKey] || {
+    originCoords: [91.7362, 26.1445], destCoords: [91.8683, 27.5855],
+    predictedConditions: { rainfallRisk:"MODERATE", landslideProb:34, floodRisk:"LOW", roadDisruptionProb:28, accessibility:72, terrainGrade:"MODERATE" },
+    options: []
+  };
   const vehicle     = NER_FLEET.find(v => v.reg === selectedVehicleReg) || NER_FLEET[0];
   const availDests  = DEST_MAP[origin] || [];
   const recommended = template?.options.find(o => o.isRecommended);
@@ -208,41 +212,69 @@ export default function MissionPlannerModal({ onClose, inline }: Props) {
     weekday:"long", day:"2-digit", month:"long", year:"numeric"
   });
 
-  const handleAnalyze = (e: React.FormEvent) => {
+  
+  const [aiRoutes, setAiRoutes] = useState<MissionRouteOption[]>([]);
+
+  const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSelectedRouteLabel(recommended?.label || template?.options[0]?.label || null);
     setStep("ANALYZING");
-    setTimeout(() => setStep("ROUTES"), 1500);
+
+    try {
+      const { calculateCandidateRoutes } = await import("@/services/routingEngine");
+      const routes = await calculateCandidateRoutes({
+        origin, destination, 
+        truckWidthM: 2.5, truckHeightM: 3.5, truckWeightTons: 15, currentLoadTons: 10,
+        convoySize: 1, isHazardous: false, activeIncidents: []
+      });
+      if (routes.length > 0) {
+        setAiRoutes(routes);
+        setSelectedRouteLabel(routes[0].label);
+        if (onRouteSelected) onRouteSelected(routes[0].geometry);
+      } else {
+
+        setSelectedRouteLabel(recommended?.label || template?.options[0]?.label || null);
+      }
+    } catch(err) {
+      setSelectedRouteLabel(recommended?.label || template?.options[0]?.label || null);
+    }
+    setStep("ROUTES");
   };
 
-  const handleAssign = () => {
-    if (!template || !selectedRouteLabel) return;
+    const handleAssign = () => {
+    if (!selectedRouteLabel) return;
     const id = `msn_${Date.now()}`;
     const code = `MSN-${Math.floor(2000 + Math.random() * 8000)}`;
+    
+    const assignedOpt = currentOptions.find(o => o.label === selectedRouteLabel);
+    if (!assignedOpt) return;
+
     const mission: Mission = {
       id,
       missionCode: code,
       vehicleRegistration: selectedVehicleReg,
       driverName: vehicle.driver,
       origin,
-      originCoords: template.originCoords,
+      originCoords: assignedOpt.geometry[0] as [number, number],
       destination,
-      destinationCoords: template.destCoords,
+      destinationCoords: assignedOpt.geometry[assignedOpt.geometry.length - 1] as [number, number],
       departureDatetime: `${departureDate}T${departureTime}:00`,
       cargoType,
       cargoDescription: cargoDesc,
       priority,
       status: "PLANNED",
-      routeOptions: template.options,
+      routeOptions: currentOptions,
       assignedRouteLabel: null,
       routeVersion: 1,
       missionRiskAlert: null,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date().toISOString()
     };
+    
     addMission(mission);
-    assignMissionRoute(id, selectedRouteLabel);
+    assignMissionRoute(mission.id, selectedRouteLabel);
     setStep("DONE");
   };
+
+  const currentOptions = aiRoutes.length > 0 ? aiRoutes : template.options;
 
   return (
     <div className={inline ? "w-full h-full bg-white text-slate-900" : "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"}>
@@ -304,22 +336,13 @@ export default function MissionPlannerModal({ onClose, inline }: Props) {
                   <label className="font-bold text-slate-700 flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-blue-600" /> Origin
                   </label>
-                  <select value={origin} onChange={e => {
-                      setOrigin(e.target.value);
-                      setDestination(DEST_MAP[e.target.value]?.[0] || "");
-                    }}
-                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:outline-none focus:border-blue-500">
-                    {ORIGINS.map(o => <option key={o} value={o}>{o}</option>)}
-                  </select>
+                  <input type="text" value={origin} onChange={e => setOrigin(e.target.value)} placeholder="e.g. Guwahati" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:outline-none focus:border-blue-500" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-700 flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-slate-400" /> Destination
                   </label>
-                  <select value={destination} onChange={e => setDestination(e.target.value)}
-                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:outline-none focus:border-blue-500">
-                    {availDests.map(d => <option key={d} value={d}>{d}</option>)}
-                  </select>
+                  <input type="text" value={destination} onChange={e => setDestination(e.target.value)} placeholder="e.g. Shillong" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:outline-none focus:border-blue-500" />
                 </div>
               </div>
 
@@ -452,12 +475,14 @@ export default function MissionPlannerModal({ onClose, inline }: Props) {
               {/* Route cards */}
               <div className="space-y-3">
                 <div className="font-extrabold text-slate-900 text-sm">Route Comparison</div>
-                {template.options.map(opt => {
+                {currentOptions.map(opt => {
                   const badge = FEASIBILITY_BADGE[opt.feasibility];
                   const ss    = safetyScore(opt.riskScore);
                   const delay = opt.feasibility==="AVOID"?"+3h 30m":opt.feasibility==="HIGH_RISK"?"+2h 15m":opt.feasibility==="RISK_ACCEPTABLE"?"+45 min":"On time";
                   const isSelected = selectedRouteLabel === opt.label;
-                  return (
+                  const currentOptions = aiRoutes.length > 0 ? aiRoutes : template.options;
+
+  return (
                     <button key={opt.label} type="button" onClick={() => setSelectedRouteLabel(opt.label)}
                       className={`w-full text-left p-4 rounded-2xl border-2 transition-all ${
                         isSelected ? "border-blue-500 bg-blue-50" : "border-slate-200 hover:border-blue-300 bg-white"

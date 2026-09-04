@@ -11,7 +11,7 @@ import {
   Navigation2, CalendarClock, ShieldCheck, RefreshCw
 } from "lucide-react";
 
-const LeafletMap = dynamic(() => import("@/components/LeafletMap"), {
+const NERMap = dynamic(() => import("@/components/NERMap"), {
   ssr: false,
   loading: () => (
     <div className="w-full h-full min-h-[400px] bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 text-sm">
@@ -195,7 +195,8 @@ export default function DashboardPage() {
 
           {/* Map */}
           <div className="flex-1 rounded-xl overflow-hidden surface-raised">
-            <LeafletMap
+            <NERMap
+              missions={missions}
               vehicles={vehicles}
               incidents={incidents}
               roadSegments={roadSegments}

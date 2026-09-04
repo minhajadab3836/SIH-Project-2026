@@ -15,7 +15,7 @@ import {
   Phone, MessageSquare, Radio, WifiOff, MapPin, Gauge, Send, X, Shield, Fuel, Activity, AlertTriangle, Info
 } from "lucide-react";
 
-const LeafletMap = dynamic(() => import("@/components/LeafletMap"), {
+const NERMap = dynamic(() => import("@/components/NERMap"), {
   ssr: false,
   loading: () => (
     <div className="w-full h-full min-h-[480px] bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 text-sm">
@@ -334,7 +334,7 @@ export default function LiveFleetPage() {
             </div>
 
             <div className="h-[530px] rounded-xl overflow-hidden relative surface-raised border border-slate-200">
-              <LeafletMap
+              <NERMap
                 vehicles={liveVehicles}
                 incidents={incidents}
                 roadSegments={roadSegments}

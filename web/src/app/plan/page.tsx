@@ -9,10 +9,11 @@ import { Navbar } from "@/components/Navbar";
 // We will render the MissionPlanner form inline here
 import MissionPlannerModal from "@/components/MissionPlannerModal";
 
-const LeafletMap = dynamic(() => import("@/components/LeafletMap"), { ssr: false });
+const NERMap = dynamic(() => import("@/components/NERMap"), { ssr: false });
 
 export default function PlanPage() {
   const [showForm, setShowForm] = useState(true);
+  const [routeGeometry, setRouteGeometry] = useState<any>(null);
 
   return (
     <div className="h-screen flex flex-col bg-slate-50">
@@ -31,14 +32,14 @@ export default function PlanPage() {
         {/* Left Half: Planner Module */}
         <div className="w-1/2 flex flex-col border-r border-slate-200 bg-white overflow-y-auto p-0 relative">
            <div className="relative h-full w-full">
-             <MissionPlannerModal inline={true} onClose={() => {}} />
+             <MissionPlannerModal inline={true} onClose={() => {}} onRouteSelected={setRouteGeometry} />
            </div>
         </div>
 
         {/* Right Half: Map and Insights */}
         <div className="w-1/2 flex flex-col bg-slate-100">
           <div className="h-2/3 border-b border-slate-200 relative">
-             <LeafletMap />
+             <NERMap routeGeometry={routeGeometry} />
           </div>
           <div className="h-1/3 p-6 overflow-y-auto bg-white">
              <h3 className="font-extrabold text-slate-900 mb-2 flex items-center gap-2">

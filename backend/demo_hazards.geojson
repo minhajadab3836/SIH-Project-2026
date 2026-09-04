@@ -1,0 +1,23 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_type": "flood"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [91.73, 26.14],
+            [91.75, 26.14],
+            [91.75, 26.16],
+            [91.73, 26.16],
+            [91.73, 26.14]
+          ]
+        ]
+      }
+    }
+  ]
+}

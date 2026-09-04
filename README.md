@@ -38,16 +38,7 @@ An offline-first, AI-powered smart logistics platform specifically built for the
 
 ```
 ├── backend/
-│   ├── app/
-│   │   ├── ai/              # XGBoost model, Risk Engine, Fusion Engine, Route Optimizer
-│   │   ├── demo/            # Synthetic NER seed data & DB simulator
-│   │   ├── routers/         # REST API routers (auth, incidents, routes, fleet, sync, sos)
-│   │   ├── services/        # SMS protocol, P2P relay manager, GeoService, WebSockets
-│   │   ├── config.py
-│   │   ├── database.py
-│   │   ├── models.py
-│   │   ├── schemas.py
-│   │   └── main.py          # FastAPI app entrypoint
+│   ├── main.py              # FastAPI app entrypoint
 │   ├── tests/               # PyTest test suite (100% passing)
 │   ├── requirements.txt
 │   └── Dockerfile
@@ -85,7 +76,7 @@ $env:PYTHONPATH="backend"; python -m pytest backend/tests
 
 ### 2. Run Backend FastAPI Server
 ```bash
-$env:PYTHONPATH="backend"; python backend/app/main.py
+$env:PYTHONPATH="backend"; python backend/main.py
 # Access OpenAPI docs at http://localhost:8000/docs
 ```
 

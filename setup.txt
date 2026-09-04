@@ -23,7 +23,30 @@ NEXT_PUBLIC_MAPBOX_TOKEN=pk.eyJ1IjoibWluaGFqMzgzNiIsImEiOiJjbXRkZmZwYTMwbWp5Mnpz
 NEXT_PUBLIC_BACKEND_URL=http://localhost:8000
 ```
 
-## 2. Backend Setup (FastAPI)
+## 2. Valhalla Routing Engine Setup
+The backend requires a local instance of the Valhalla routing engine running on port 8002. The routing data (`valhalla_data/`) is ignored in git due to its size.
+
+To set up Valhalla using Docker:
+1. Create the data directory in the project root:
+```bash
+mkdir valhalla_data
+```
+2. Download OSM map data (e.g., from Geofabrik) for the desired region (e.g., North Eastern India) and place the `.osm.pbf` file in `valhalla_data/`.
+3. Build the routing tiles (this may take some time depending on the map size):
+```bash
+docker run --rm --name valhalla_build \
+  -e build_elevation=True -e build_admins=True -e build_timezones=True \
+  -v $PWD/valhalla_data:/custom_files \
+  ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+```
+4. Start the Valhalla server:
+```bash
+docker run -dt --name valhalla_server -p 8002:8002 \
+  -v $PWD/valhalla_data:/custom_files \
+  ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+```
+
+## 3. Backend Setup (FastAPI)
 Set up your Python virtual environment and install dependencies. From the root of the repository:
 ```bash
 cd backend
@@ -35,7 +58,7 @@ pip install -r requirements.txt
 cd ..
 ```
 
-## 3. Frontend Setup (Next.js)
+## 4. Frontend Setup (Next.js)
 Install the Node.js packages required for the web command center:
 ```bash
 cd web
@@ -43,8 +66,8 @@ npm install
 cd ..
 ```
 
-## 4. Running the Application
-A unified startup script (`start.sh`) is provided to launch both the backend and frontend simultaneously. 
+## 5. Running the Application
+A unified startup script (`start.sh`) is provided to launch both the backend and frontend simultaneously. (Ensure the Valhalla docker container is already running).
 
 Make the script executable (Mac/Linux only):
 ```bash

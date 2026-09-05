@@ -2,7 +2,6 @@
   "type": "FeatureCollection",
   "features": [
 
-    // ── LANDSLIDES ─────────────────────────────────────────────────────
 
     {
       "type": "Feature",
@@ -125,7 +124,6 @@
       }
     },
 
-    // ── FLOODS ─────────────────────────────────────────────────────────
 
     {
       "type": "Feature",
@@ -178,7 +176,6 @@
       }
     },
 
-    // ── VIOLENCE / CIVIL UNREST ─────────────────────────────────────────
 
     {
       "type": "Feature",
@@ -201,7 +198,6 @@
       }
     },
 
-    // ── MUDDY / DEGRADED ROADS (LineString) ────────────────────────────
 
     {
       "type": "Feature",

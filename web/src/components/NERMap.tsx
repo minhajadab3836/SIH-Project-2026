@@ -91,7 +91,7 @@ export default function NERMap(props: {
       m.flyTo({ center: coords[0], zoom: 10 });
       console.warn("[NERMap] fitBounds failed, flew to start:", e);
     }
-  }, []);
+  }, [isMapLoaded]);
 
   // ── Clear a named route from the map ─────────────────────────
   const clearRoute = useCallback((sourceId: string) => {

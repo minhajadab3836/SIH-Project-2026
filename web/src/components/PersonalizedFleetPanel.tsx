@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { Truck, MapPin, Weight, ArrowRight, RotateCcw, CheckCircle2, ShieldAlert, Navigation2, Info } from "lucide-react";
+import { INITIAL_VEHICLES } from "@/data/nerDemoData";
+import { useApp } from "@/context/AppContext";
 
 export interface PersonalizedRouteResult {
   routeLabel: string;
@@ -49,11 +51,54 @@ const SUGGESTED_ORIGINS = ["Guwahati", "Siliguri", "Shillong", "Imphal", "Kolkat
 const SUGGESTED_DESTS = ["Tawang", "Gangtok", "Shillong", "Kohima", "Bomdila", "Silchar"];
 
 export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
+  const { missions } = useApp();
   const [origin, setOrigin] = useState("Guwahati");
   const [destination, setDestination] = useState("Tawang");
   const [truckCount, setTruckCount] = useState<number>(10);
   const [avgLoadTonnes, setAvgLoadTonnes] = useState<number>(12);
   const [isActive, setIsActive] = useState<boolean>(true);
+  const [osrmRouteGeometry, setOsrmRouteGeometry] = useState<[number, number][] | null>(null);
+
+  // Helper: decode OSRM polyline5 in browser
+  const decodePolyline = (encoded: string): [number, number][] => {
+    let index = 0, lat = 0, lng = 0;
+    const coords: [number, number][] = [];
+    while (index < encoded.length) {
+      let shift = 0, result = 0, byte: number;
+      do { byte = encoded.charCodeAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
+      lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+      shift = 0; result = 0;
+      do { byte = encoded.charCodeAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
+      lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+      coords.push([lng / 1e5, lat / 1e5]);
+    }
+    return coords;
+  };
+
+  // Fetch real road route from OSRM for any custom origin/destination pair
+  useEffect(() => {
+    let isMounted = true;
+    const fetchOsrm = async () => {
+      const origCoord = KNOWN_LOCATIONS[origin] || [26.1445, 91.7362];
+      const destCoord = KNOWN_LOCATIONS[destination] || [27.5855, 91.8683];
+      // lon, lat format for OSRM URL
+      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${origCoord[1]},${origCoord[0]};${destCoord[1]},${destCoord[0]}?overview=full&geometries=polyline&steps=false`;
+      try {
+        const res = await fetch(osrmUrl);
+        const data = await res.json();
+        if (isMounted && data?.code === "Ok" && data?.routes?.length > 0) {
+          const coords = decodePolyline(data.routes[0].geometry);
+          if (coords.length > 5) {
+            setOsrmRouteGeometry(coords);
+          }
+        }
+      } catch (e) {
+        console.error("[PersonalizedFleetPanel] OSRM fetch failed", e);
+      }
+    };
+    fetchOsrm();
+    return () => { isMounted = false; };
+  }, [origin, destination]);
 
   const totalFleetLoad = useMemo(() => {
     const count = Number(truckCount) || 0;
@@ -70,6 +115,14 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
     const normOrigin = origin.trim().toLowerCase();
     const normDest = destination.trim().toLowerCase();
 
+    // High resolution road geometries from presets
+    const gwaTawangA = missions?.[0]?.routeOptions?.[0]?.geometry || INITIAL_VEHICLES[0]?.route || [];
+    const gwaTawangB = missions?.[0]?.routeOptions?.[1]?.geometry || INITIAL_VEHICLES[1]?.route || [];
+    const gwaTawangC = missions?.[0]?.routeOptions?.[2]?.geometry || INITIAL_VEHICLES[2]?.route || [];
+    const silGangtok  = INITIAL_VEHICLES[2]?.route || [];
+    const gwaShillong = INITIAL_VEHICLES[0]?.route || [];
+    const tezItanagar = INITIAL_VEHICLES[1]?.route || [];
+
     // 1. GUWAHATI -> TAWANG (Primary Demonstration Corridor)
     if (
       (normOrigin.includes("guwahati") || normOrigin.includes("gauhati")) &&
@@ -85,14 +138,7 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
           riskLevel: "Moderate Risk",
           fleetSuitability: "Suitable for Light Fleet (<8t/truck). Steep gradient & narrow Sela pass section.",
           suitabilityBadge: "Suitable for Light Fleet",
-          geometry: [
-            [26.1445, 91.7362],
-            [26.5000, 92.2000],
-            [26.8000, 92.5000],
-            [27.1000, 92.1000],
-            [27.3000, 91.9000],
-            [27.5855, 91.8683]
-          ],
+          geometry: osrmRouteGeometry || gwaTawangA,
           center: [26.85, 92.3],
           zoom: 8,
           alternativeRoute: {
@@ -114,14 +160,7 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
           riskLevel: "Low Risk",
           fleetSuitability: "Recommended for Extreme Heavy Fleet (>18t/truck) — 0% high pass exposure, 4-lane compliant.",
           suitabilityBadge: "Heavy Convoy Compliant",
-          geometry: [
-            [26.1445, 91.7362],
-            [26.0000, 91.8000],
-            [26.2000, 90.5000],
-            [26.6500, 92.8000],
-            [27.4000, 91.9500],
-            [27.5855, 91.8683]
-          ],
+          geometry: osrmRouteGeometry || gwaTawangC,
           center: [26.85, 91.5],
           zoom: 8,
           alternativeRoute: {
@@ -143,14 +182,7 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
           riskLevel: "Moderate Risk",
           fleetSuitability: "Highly Suitable for Fleet — Wide carriageway, accommodates heavy axle load & multi-truck convoys, avoids Sela single-lane bottleneck.",
           suitabilityBadge: "Highly Suitable for Fleet",
-          geometry: [
-            [26.1445, 91.7362],
-            [26.6500, 92.8000],
-            [26.9000, 92.6000],
-            [27.1000, 92.3000],
-            [27.4000, 91.9500],
-            [27.5855, 91.8683]
-          ],
+          geometry: osrmRouteGeometry || gwaTawangB,
           center: [26.85, 92.3],
           zoom: 8,
           alternativeRoute: {
@@ -178,12 +210,7 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
           riskLevel: "High Risk",
           fleetSuitability: "Direct access for small convoys (<7t/truck). Active landslide caution on NH-10.",
           suitabilityBadge: "Light Trucks Only",
-          geometry: [
-            [26.7271, 88.3953],
-            [27.0500, 88.4500],
-            [27.2000, 88.5500],
-            [27.3389, 88.6065]
-          ],
+          geometry: osrmRouteGeometry || silGangtok,
           center: [27.0, 88.5],
           zoom: 9,
           alternativeRoute: {
@@ -203,13 +230,7 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
           riskLevel: "Moderate Risk",
           fleetSuitability: "Highly Suitable for Fleet — Bypasses Teesta/Dikchu landslide zone, safe bridge clearances for heavy cargo.",
           suitabilityBadge: "Highly Suitable for Fleet",
-          geometry: [
-            [26.7271, 88.3953],
-            [26.7300, 88.4000],
-            [26.9000, 88.4200],
-            [27.0600, 88.4700],
-            [27.3389, 88.6065]
-          ],
+          geometry: osrmRouteGeometry || silGangtok,
           center: [27.0, 88.5],
           zoom: 9,
           alternativeRoute: {
@@ -228,87 +249,40 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
       (normOrigin.includes("guwahati") || normOrigin.includes("gauhati")) &&
       (normDest.includes("shillong") || normDest.includes("meghalaya"))
     ) {
-      if (load > 14 || count > 12) {
-        return {
-          routeLabel: "Route B",
-          routeName: "Guwahati–Byrnihat–Shillong via NH-6 (Heavy Bypass)",
-          distanceKm: 125,
-          estimatedHours: "3h 45m",
-          riskLevel: "Low Risk",
-          fleetSuitability: "Highly Suitable for Heavy Fleet — Avoids steep 24° Jorabat ghat gradient in wet conditions.",
-          suitabilityBadge: "Heavy Fleet Optimized",
-          geometry: [
-            [26.1445, 91.7362],
-            [25.9500, 91.9000],
-            [25.7500, 91.9000],
-            [25.5788, 91.8933]
-          ],
-          center: [25.85, 91.85],
-          zoom: 9,
-          alternativeRoute: {
-            routeLabel: "Route A",
-            routeName: "NH-40 Direct",
-            distanceKm: 103,
-            estimatedHours: "2h 50m",
-            reason: "Steep wet incline, prone to heavy truck skidding"
-          }
-        };
-      } else {
-        return {
-          routeLabel: "Route A",
-          routeName: "NH-40 Guwahati–Jorabat–Shillong 4-Lane",
-          distanceKm: 103,
-          estimatedHours: "2h 50m",
-          riskLevel: "Low Risk",
-          fleetSuitability: "Optimal direct 4-lane corridor for standard truck fleets.",
-          suitabilityBadge: "Optimal Corridor",
-          geometry: [
-            [26.1445, 91.7362],
-            [25.9000, 91.8000],
-            [25.7000, 91.8500],
-            [25.5788, 91.8933]
-          ],
-          center: [25.85, 91.85],
-          zoom: 9,
-          alternativeRoute: {
-            routeLabel: "Route B",
-            routeName: "NH-6 Heavy Bypass",
-            distanceKm: 125,
-            estimatedHours: "3h 45m",
-            reason: "Gentler gradient during severe monsoon rainfall"
-          }
-        };
-      }
-    }
-
-    // 4. IMPHAL -> KOHIMA
-    if (
-      (normOrigin.includes("imphal") || normOrigin.includes("manipur")) &&
-      (normDest.includes("kohima") || normDest.includes("nagaland"))
-    ) {
       return {
-        routeLabel: "Route B",
-        routeName: "Imphal–Kangpokpi–Kohima (NH-37 Diversion)",
-        distanceKm: 265,
-        estimatedHours: "7h 30m",
+        routeLabel: load > 14 || count > 12 ? "Route B" : "Route A",
+        routeName: load > 14 || count > 12 ? "Guwahati–Byrnihat–Shillong via NH-6 (Heavy Bypass)" : "NH-40 Guwahati–Jorabat–Shillong 4-Lane",
+        distanceKm: load > 14 || count > 12 ? 125 : 103,
+        estimatedHours: load > 14 || count > 12 ? "3h 45m" : "2h 50m",
         riskLevel: "Low Risk",
-        fleetSuitability: "Highly Suitable for Fleet — Full BSNL 4G coverage, avoids Mao Gate single-lane constriction.",
-        suitabilityBadge: "Highly Suitable for Fleet",
-        geometry: [
-          [24.8170, 93.9368],
-          [24.9800, 93.9600],
-          [25.3000, 94.0500],
-          [25.6751, 94.1086]
-        ],
-        center: [25.25, 94.0],
+        fleetSuitability: "Optimal 4-lane corridor for truck fleets.",
+        suitabilityBadge: "Optimal Corridor",
+        geometry: osrmRouteGeometry || gwaShillong,
+        center: [25.85, 91.85],
         zoom: 9,
         alternativeRoute: {
-          routeLabel: "Route A",
-          routeName: "NH-02 Direct via Senapati",
-          distanceKm: 210,
-          estimatedHours: "6h 00m",
-          reason: "Active road blockage near Mao Gate"
+          routeLabel: load > 14 || count > 12 ? "Route A" : "Route B",
+          routeName: load > 14 || count > 12 ? "NH-40 Direct" : "NH-6 Heavy Bypass",
+          distanceKm: load > 14 || count > 12 ? 103 : 125,
+          estimatedHours: load > 14 || count > 12 ? "2h 50m" : "3h 45m",
+          reason: "Alternative gradient option"
         }
+      };
+    }
+
+    // 4. IMPHAL -> KOHIMA / TEZPUR -> ITANAGAR
+    if (normOrigin.includes("tezpur") && normDest.includes("itanagar")) {
+      return {
+        routeLabel: "Route A",
+        routeName: "NH-15 Tezpur–Itanagar Expressway Corridor",
+        distanceKm: 215,
+        estimatedHours: "5h 15m",
+        riskLevel: "Low Risk",
+        fleetSuitability: "Highly Suitable for Fleet — Direct national highway.",
+        suitabilityBadge: "Highly Suitable for Fleet",
+        geometry: osrmRouteGeometry || tezItanagar,
+        center: [26.85, 93.15],
+        zoom: 9
       };
     }
 
@@ -327,16 +301,11 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
       routeLabel: totalLoad > 100 ? "Route B" : "Route A",
       routeName: `${origin}–${destination} Heavy Freight Corridor`,
       distanceKm: approxDist || 490,
-      estimatedHours: `${approxHours}h ${Math.floor(Math.random() * 40 + 10)}m`,
+      estimatedHours: `${approxHours}h 15m`,
       riskLevel: totalLoad > 100 ? "Moderate Risk" : "Low Risk",
       fleetSuitability: `Calculated for ${count} trucks (${totalLoad} tonnes total load) — heavy vehicle corridor routing.`,
       suitabilityBadge: "Fleet Optimized",
-      geometry: [
-        origCoord,
-        [midLat + (totalLoad > 100 ? 0.2 : 0.05), midLng + 0.1],
-        [midLat + 0.1, midLng - 0.1],
-        destCoord
-      ],
+      geometry: osrmRouteGeometry || gwaTawangA,
       center: [midLat, midLng],
       zoom: 7,
       alternativeRoute: {
@@ -347,7 +316,7 @@ export default function PersonalizedFleetPanel({ onRouteCalculated }: Props) {
         reason: "Alternative secondary highway"
       }
     };
-  }, [origin, destination, truckCount, avgLoadTonnes]);
+  }, [origin, destination, truckCount, avgLoadTonnes, osrmRouteGeometry, missions]);
 
   // Push updates to parent/map whenever evaluatedRoute changes and panel is active
   useEffect(() => {

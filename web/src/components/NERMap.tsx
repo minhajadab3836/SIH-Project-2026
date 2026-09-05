@@ -125,8 +125,8 @@ export default function NERMap(props: {
       }
       // Hazards
       if (!m.getSource("hazards")) {
-        // Add cache buster ?v=2 to force browser to load the new file
-        m.addSource("hazards", { type: "geojson", data: "/demo_hazards.geojson?v=2" });
+        // Add cache buster ?v=5 to force browser to load the new file
+        m.addSource("hazards", { type: "geojson", data: "/demo_hazards.geojson?v=5" });
         
         // Polygons (Flood, Landslide, Violence) - Fill
         m.addLayer({

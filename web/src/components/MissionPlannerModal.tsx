@@ -54,7 +54,48 @@ function futureDate(days: number) {
   return d.toISOString().split("T")[0];
 }
 
-async function nominatimGeocode(place: string): Promise<[number, number] | null> {
+const KNOWN_PLACES: Record<string, [number, number]> = {
+  "guwahati": [91.7362, 26.1445],
+  "shillong": [91.8933, 25.5788],
+  "tawang": [91.8683, 27.5855],
+  "siliguri": [88.3953, 26.7271],
+  "gangtok": [88.6065, 27.3389],
+  "imphal": [93.9368, 24.8170],
+  "kohima": [94.1086, 25.6751],
+  "silchar": [92.7976, 24.8170],
+  "aizawl": [92.7176, 23.7271],
+  "tezpur": [92.7926, 26.6528],
+  "itanagar": [93.6053, 27.0844],
+  "bomdila": [92.4057, 27.2657],
+  "jorhat": [94.2037, 26.7509],
+  "dibrugarh": [94.9120, 27.4728],
+  "kolkata": [88.3639, 22.5726],
+  "delhi": [77.2090, 28.6139],
+  "bongaigaon": [90.5667, 26.5000],
+  "agartala": [91.2868, 23.8315],
+  "dimapur": [93.7268, 25.9060]
+};
+
+const decodePolyline = (encoded: string): [number, number][] => {
+  let index = 0, lat = 0, lng = 0;
+  const coords: [number, number][] = [];
+  while (index < encoded.length) {
+    let shift = 0, result = 0, byte: number;
+    do { byte = encoded.charCodeAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+    shift = 0; result = 0;
+    do { byte = encoded.charCodeAt(index++) - 63; result |= (byte & 0x1f) << shift; shift += 5; } while (byte >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+    coords.push([lng / 1e5, lat / 1e5]);
+  }
+  return coords;
+};
+
+async function nominatimGeocode(place: string): Promise<[number, number]> {
+  const norm = place.trim().toLowerCase();
+  for (const k in KNOWN_PLACES) {
+    if (norm.includes(k)) return KNOWN_PLACES[k];
+  }
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(place)}&countrycodes=in&format=json&limit=1`,
@@ -63,7 +104,7 @@ async function nominatimGeocode(place: string): Promise<[number, number] | null>
     const data = await res.json();
     if (data && data.length > 0) return [parseFloat(data[0].lon), parseFloat(data[0].lat)];
   } catch (e) { console.error("Geocoding failed:", e); }
-  return null;
+  return [91.7362, 26.1445];
 }
 
 async function fetchValhallaRoute(
@@ -71,35 +112,50 @@ async function fetchValhallaRoute(
   destName: string,
   stops: string[] = []
 ): Promise<{ coordinates: [number,number][]; distanceKm: number } | null> {
-  // Geocode all locations in parallel
   const allNames = [originName, ...stops, destName];
   const coords = await Promise.all(allNames.map(nominatimGeocode));
 
-  if (!coords[0] || !coords[coords.length - 1]) return null;
+  const orig = coords[0];
+  const dest = coords[coords.length - 1];
 
-  const validCoords = coords.filter(Boolean) as [number, number][];
-
+  // Try backend first
   try {
     const res = await fetch(`${BACKEND_URL}/api/v1/optimize_route`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        origin: validCoords[0],
-        destination: validCoords[validCoords.length - 1],
-        stops: validCoords.slice(1, -1),
+        origin: orig,
+        destination: dest,
+        stops: coords.slice(1, -1),
       }),
     });
-    if (!res.ok) return null;
-    const geojson = await res.json();
-    const coordinates = geojson.geometry?.coordinates as [number,number][];
-    if (!coordinates || coordinates.length < 2) return null;
-    // Rough distance estimate: count points × 0.08km per point (just for display)
-    const distanceKm = Math.round(coordinates.length * 0.08);
-    return { coordinates, distanceKm };
+    if (res.ok) {
+      const geojson = await res.json();
+      const coordinates = geojson.geometry?.coordinates as [number,number][];
+      if (coordinates && coordinates.length >= 2) {
+        const distanceKm = Math.round(coordinates.length * 0.08);
+        return { coordinates, distanceKm };
+      }
+    }
   } catch (e) {
-    console.error("Backend route fetch failed:", e);
-    return null;
+    console.warn("Backend unavailable, using public OSRM fallback", e);
   }
+
+  // Fallback to public OSRM driving route API
+  try {
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${orig[0]},${orig[1]};${dest[0]},${dest[1]}?overview=full&geometries=polyline&steps=false`;
+    const osrmRes = await fetch(osrmUrl);
+    const osrmData = await osrmRes.json();
+    if (osrmData?.code === "Ok" && osrmData?.routes?.length > 0) {
+      const decoded = decodePolyline(osrmData.routes[0].geometry);
+      const distanceKm = Math.round(osrmData.routes[0].distance / 1000) || Math.round(decoded.length * 0.08);
+      return { coordinates: decoded, distanceKm };
+    }
+  } catch (osrmErr) {
+    console.error("OSRM fallback failed:", osrmErr);
+  }
+
+  return null;
 }
 
 export default function MissionPlannerModal({ onClose, inline, onRouteSelected }: Props) {

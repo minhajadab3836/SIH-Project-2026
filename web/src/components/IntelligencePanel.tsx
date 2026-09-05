@@ -104,7 +104,7 @@ export function IntelligencePanel({
                       <div>Phone: <span className="font-mono text-blue-400">{selectedVehicle.driverPhone}</span></div>
                       <div>Speed: <span className="font-mono text-white">{selectedVehicle.speedKmh} km/h</span></div>
                       <div>ETA: <span className="font-mono text-white">{selectedVehicle.etaMinutes} min</span></div>
-                      <div>Cargo: <span className="text-slate-300">{selectedVehicle.cargo}</span></div>
+                      <div>Cargo: <span className="text-slate-300">{(selectedVehicle as any).cargo || "General Freight"}</span></div>
                       <div>Mode: <span className="font-mono text-amber-400">{selectedVehicle.connectivity}</span></div>
                     </div>
                   </div>

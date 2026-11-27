@@ -1,99 +1,261 @@
-# AI-Based Smart Logistics and Accessibility Intelligence Platform for North Eastern Region (NER)
-**SIH 2026 Prototype | Team: The Alchemists**
+# 🚛 SIH-Project-2026 — NER Logistics Command Center
+
+> **Smart India Hackathon 2026** — Hazard-aware fleet routing and operations monitoring for the North-East Indian region.
 
 ---
 
-## 🚚 System Overview
+## 📌 Overview
 
-An offline-first, AI-powered smart logistics platform specifically built for the extreme terrain and severe cellular connectivity challenges of the North Eastern Region (NER) of India (Assam, Meghalaya, Arunachal Pradesh, Nagaland, Manipur, Mizoram, Tripura, Sikkim).
+A full-stack web application that enables regional managers to **plan, monitor, and reroute freight missions** in real time, automatically avoiding floods, landslides, muddy roads, and civil unrest zones across North-East India.
 
-### Core Differentiator & Transmission Cascade
-`OFFLINE DATA → COMPACT SMS / P2P RELAY → SYNC AT HUBS → TRI-SOURCE DATA FUSION → AI RISK ENGINE → CONSTRAINED ROUTE OPTIMIZATION → MULTI-LINGUAL VOICE ALERTS → DISASTER COMMAND CENTER`
-
----
-
-## 🌟 Key Capabilities
-
-### 1. Driver Android Mobile App (Offline-First)
-- **Zero-Internet Utility**: Operates 100% offline with Room SQLite local database outbox.
-- **Compact SMS Protocol**: Delivers structured single GSM segment payloads with CRC-16 checksum (`NER|INC|v1|<UUID>|<TYPE>|<LAT>|<LON>|<SEVERITY>|<TS>|<CRC16>`).
-- **P2P Relay Engine**: Relays packets between offline trucks via Bluetooth LE / Wi-Fi Direct (Max 3 Hops, TTL 24h).
-- **Multi-lingual Voice Alerts (TTS)**: Spoken hazard warnings in English, Hindi, Assamese, Bengali, Manipuri, Nepali.
-- **Emergency SOS**: 3-second long press SOS dispatch setting vehicle state to RED and alerting command center.
-
-### 2. Company Manager Web Command Center
-- **Dark Disaster-Management Command UI**: Built with Next.js 14, React, Tailwind CSS.
-- **Interactive GIS Map**: Live vehicle tracking (GREEN, YELLOW, RED, GRAY), active hazard clusters, connectivity hubs, and dead zones.
-- **Realtime WebSockets**: Instant push notifications for SOS alerts and incident ingestion.
-
-### 3. Backend Core & AI Engines (FastAPI)
-- **XGBoost Disruption Predictor**: Machine learning model evaluating rainfall, slope, elevation, road width, and historical landslide rates.
-- **AI Risk Engine**: Multi-factor 0-100 risk scoring with explainable risk outputs.
-- **Constrained Route Optimizer**: Multi-factor scoring ($0.20 \cdot \text{Dist} + 0.30 \cdot \text{ETA} + 0.35 \cdot \text{Risk} + 0.15 \cdot \text{Fuel}$) enforcing hard vehicle physical constraints (height clearance, width, bridge load capacity).
-- **Tri-Source Data Fusion Engine**: Cross-corroborates DRIVER, GOVERNMENT, and COMMUNITY reports spatially and temporally.
+### Key features
+| Feature | Description |
+|---------|-------------|
+| 🗺️ **Interactive map** | MapLibre GL map centred on NE India with live hazard overlays |
+| 🚨 **Hazard polygons** | Floods (blue), landslides (orange), muddy roads, violence zones drawn from `demo_hazards.geojson` |
+| 🛣️ **Smart routing** | Valhalla (primary) + OSRM (fallback) with iterative polygon-avoidance |
+| 🔀 **Detour logic** | If destination is flooded (e.g., Silchar) → auto-reroutes via **Haflong / NH-54 corridor** |
+| ⚠️ **Route warnings** | API returns `properties.warning` when destination lies in a hazard zone |
+| 🚚 **Fleet dashboard** | Real-time vehicle status, delayed missions, risk alerts |
+| 📋 **Mission planner** | Form-based planner with geocoding, multi-stop support, and route preview |
 
 ---
 
-## 📁 Repository Structure
+## 🗂️ Repository Structure
 
 ```
-├── backend/
-│   ├── main.py              # FastAPI app entrypoint
-│   ├── tests/               # PyTest test suite (100% passing)
-│   ├── requirements.txt
-│   └── Dockerfile
-├── web/
+SIH-Project-2026/
+├── backend/                     # FastAPI routing service
+│   ├── main.py                  # Core API + hazard-aware routing logic
+│   ├── demo_hazards.geojson     # Hazard polygon dataset (backend copy)
+│   ├── requirements.txt         # Python dependencies
+│   └── README.md                # Backend documentation
+│
+├── web/                         # Next.js 14 frontend
 │   ├── src/
-│   │   ├── app/             # Next.js 14 App router pages (dashboard, tracking, incidents, routes, analytics)
-│   │   ├── components/      # Sidebar, Navbar, LiveMap GIS
-│   │   └── lib/             # API client, WebSockets, Utils
-│   ├── package.json
-│   └── Dockerfile
-├── android/
-│   ├── app/src/main/
-│   │   ├── java/com/alchemists/nerlogistics/
-│   │   │   ├── data/local/  # Room Entities & DAOs
-│   │   │   ├── services/    # Compact SMS, VoiceAlertEngine (TTS), PeerRelay
-│   │   │   └── ui/screens/  # Jetpack Compose UI Screens
-│   │   └── AndroidManifest.xml
-├── scripts/
-│   └── e2e_demo_runner.py   # 15-step SIH E2E demonstration script
-├── docker-compose.yml
-├── architecture.md
-├── .env.example
-└── README.md
+│   │   ├── app/                 # Next.js App Router pages
+│   │   │   ├── dashboard/       # Fleet overview dashboard
+│   │   │   ├── missions/        # Mission management
+│   │   │   ├── plan/            # Mission planner page
+│   │   │   └── routes/          # Route explorer
+│   │   ├── components/
+│   │   │   ├── NERMap.tsx       # MapLibre map + hazard layer rendering
+│   │   │   ├── MissionPlannerModal.tsx  # Route planning form + preview
+│   │   │   └── IntelligencePanel.tsx   # Risk intelligence sidebar
+│   │   ├── context/
+│   │   │   └── AppContext.tsx   # Global state (fleet, missions, hazards)
+│   │   └── services/
+│   │       └── routingEngine.ts # API calls to backend
+│   ├── public/
+│   │   └── demo_hazards.geojson # Hazard polygon dataset (frontend copy)
+│   ├── .env.local               # Environment variables (Mapbox token, backend URL)
+│   └── README.md                # Frontend documentation
+│
+├── valhalla_data/               # Valhalla routing engine data
+│   ├── eastern-zone-260903.osm.pbf       # OSM data — Eastern zone
+│   ├── north-eastern-zone-260903.osm.pbf # OSM data — NE zone
+│   ├── valhalla.json            # Valhalla configuration
+│   └── valhalla_tiles/          # Pre-built routing tiles (generated by Docker)
+│
+├── .env                         # Root environment variables
+└── README.md                    # This file
 ```
 
 ---
 
-## ⚡ Quick Start Guide
+## 🚀 Quick Start
 
-### 1. Run Backend Unit Tests
+### Prerequisites
+- **Node.js** ≥ 18
+- **Python** ≥ 3.11
+- **Docker Desktop** (for Valhalla; optional — OSRM fallback works without it)
+
+### 1. Clone & configure
 ```bash
-# Set PYTHONPATH and execute pytest suite
-$env:PYTHONPATH="backend"; python -m pytest backend/tests
+git clone <repo-url>
+cd SIH-Project-2026
+cp .env.example .env              # fill in your Mapbox token
+cp web/.env.local.example web/.env.local
 ```
 
-### 2. Run Backend FastAPI Server
+### 2. Start the backend
 ```bash
-$env:PYTHONPATH="backend"; python backend/main.py
-# Access OpenAPI docs at http://localhost:8000/docs
+cd backend
+python3 -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python main.py                    # runs on http://localhost:8000
 ```
 
-### 3. Run Web Command Center
+### 3. Start the frontend
 ```bash
 cd web
 npm install
-npm run dev
-# Access Web Command Center at http://localhost:3000
+npm run dev                       # runs on http://localhost:3000
 ```
 
-### 4. Execute 15-Step End-to-End SIH Demonstration Script
+### 4. (Optional) Start Valhalla for high-accuracy routing
 ```bash
-$env:PYTHONPATH="backend"; python scripts/e2e_demo_runner.py
+docker run -d --name valhalla_server \
+  -p 8002:8002 \
+  -v $PWD/valhalla_data:/custom_files \
+  ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+```
+> If Valhalla is not running, the backend silently falls back to the public OSRM API with built-in hazard avoidance.
+
+---
+
+## 🛠️ Tools & Technologies
+
+### Backend
+| Tool | Version | Purpose |
+|------|---------|---------|
+| **Python** | 3.11+ | Runtime |
+| **FastAPI** | 0.111+ | REST API framework |
+| **Uvicorn** | 0.29+ | ASGI server |
+| **httpx** | 0.27+ | Async HTTP client (Valhalla + OSRM calls) |
+| **Pydantic** | 2.x | Request/response validation |
+| **Valhalla** | Latest | Primary routing engine (Docker) |
+| **OSRM** | Public API | Fallback routing engine |
+
+### Frontend
+| Tool | Version | Purpose |
+|------|---------|---------|
+| **Next.js** | 14.x | React framework (App Router) |
+| **React** | 18.x | UI library |
+| **TypeScript** | 5.x | Type-safe JavaScript |
+| **MapLibre GL JS** | 4.x | Interactive map rendering |
+| **Tailwind CSS** | 3.x | Utility-first styling |
+| **Lucide React** | — | Icon set |
+
+### Infrastructure & Data
+| Tool | Purpose |
+|------|---------|
+| **Docker Desktop** | Hosts the Valhalla routing container |
+| **OpenStreetMap** | Source map data (PBF format) |
+| **GIS-OPS Docker Valhalla** | Official Docker image (`ghcr.io/gis-ops/docker-valhalla/valhalla`) |
+| **Nominatim** (OSM) | Geocoding place names to coordinates |
+| **GeoJSON** | Hazard polygon data format |
+
+---
+
+## 🗺️ How the Routing Works
+
+```
+Request: Guwahati → Silchar
+         │
+         ▼
+   Try Valhalla (port 8002)
+   with exclude_polygons
+         │
+    Available? ──No──► OSRM Fallback
+         │                   │
+        Yes           Check destination
+         │            in hazard zone?
+         ▼                   │
+   Return route         Yes (Silchar flooded)
+                             │
+                             ▼
+                    Insert HAFLONG waypoint
+                    (NH-54 hill corridor)
+                             │
+                             ▼
+                    Fetch OSRM route
+                             │
+                    Route hits other hazard?
+                      Yes ──► Add detour waypoint
+                              Re-fetch (up to 6×)
+                             │
+                             No
+                             ▼
+                    Return clean route +
+                    warning: "⚠️ Destination flooded…"
 ```
 
-### 5. Run via Docker Compose
-```bash
-docker-compose up --build
+---
+
+## 🌊 Hazard Zones
+
+The `demo_hazards.geojson` file contains **24 hazard features** across NE India:
+
+| Type | Count | Colour on map |
+|------|-------|---------------|
+| `flood` | 6 | 🔵 Blue fill |
+| `landslide` | 12 | 🟠 Orange fill |
+| `muddy_road` | 4 | 🟤 Brown outline |
+| `violence` | 2 | 🔴 Red fill |
+
+Notable zones:
+- **Silchar (Barak Valley)** — flood
+- **Shillong Urban** — flood *(newly added)*
+- **Sela Pass** — critical landslide (NH-13)
+- **NH-10 Dikchu** — landslide (Sikkim)
+- **Manipur Hills** — landslide cluster
+
+### Adding a new hazard
+1. Edit both `backend/demo_hazards.geojson` **and** `web/public/demo_hazards.geojson`.
+2. Add a GeoJSON Feature with the required `properties`:
+   ```json
+   {
+     "type": "Feature",
+     "properties": {
+       "hazard_type": "flood",
+       "severity": "HIGH",
+       "name": "New Flood Zone",
+       "road": "NH-XX",
+       "state": "Assam"
+     },
+     "geometry": {
+       "type": "Polygon",
+       "coordinates": [[[lon, lat], [lon, lat], ...]]
+     }
+   }
+   ```
+3. Restart the backend (`python main.py`). The frontend hot-reloads automatically.
+
+---
+
+## 📡 API Reference
+
+### `POST /api/v1/optimize_route`
+Plan a hazard-avoiding route between two or more points.
+
+**Request body**
+```json
+{
+  "origin": [91.7362, 26.1445],
+  "destination": [92.7176, 23.7307],
+  "stops": []
+}
 ```
+> Coordinates are `[longitude, latitude]`.
+
+**Response** (GeoJSON Feature)
+```json
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Alternate Safe Route via Haflong (NH-54)",
+    "distance": 342.5,
+    "engine": "OSRM",
+    "warning": "⚠️ Destination area is affected by flooding. Route diverted via Haflong (NH-54 hill corridor) for safer approach."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [[lon, lat], ...]
+  }
+}
+```
+
+**Error responses**
+| Code | Meaning |
+|------|---------|
+| `400` | No route found / hazards completely block path |
+| `500` | Unexpected server error |
+
+---
+
+## 📄 License
+
+This project is built for the Smart India Hackathon 2026 and is intended for demonstration purposes.  
+Underlying open-source tools (Valhalla, OSRM, FastAPI, Next.js, MapLibre) retain their own respective licenses.

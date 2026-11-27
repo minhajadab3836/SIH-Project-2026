@@ -44,7 +44,7 @@ export default function NERMap(props: {
   // ── Core helper: draw any route onto the map ──────────────────
   const drawRoute = useCallback((rawCoords: any[], sourceId: string, color: string) => {
     const m = mapRef.current;
-    if (!m || !isMapLoaded) {
+    if (!m) {
       console.warn("[NERMap] drawRoute called before map ready, sourceId:", sourceId);
       return;
     }

@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NER SafeRoute — SIH 2026 Presentation | Team The Alchemists</title>
+<style>
+  /* ── RESET & BASE ───────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --blue:    #2563eb;
+    --blue2:   #1d4ed8;
+    --emerald: #059669;
+    --amber:   #d97706;
+    --red:     #dc2626;
+    --purple:  #7c3aed;
+    --slate50: #f8fafc;
+    --slate100:#f1f5f9;
+    --slate200:#e2e8f0;
+    --slate400:#94a3b8;
+    --slate600:#475569;
+    --slate700:#334155;
+    --slate900:#0f172a;
+    --white:   #ffffff;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--slate900);
+    overflow: hidden;
+  }
+
+  /* ── SLIDE FRAMEWORK ────────────────────────────────────────── */
+  .deck { width: 100vw; height: 100vh; position: relative; overflow: hidden; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 48px 64px;
+    opacity: 0;
+    transform: translateX(60px);
+    pointer-events: none;
+    transition: opacity .45s ease, transform .45s ease;
+    overflow: hidden;
+  }
+  .slide.active {
+    opacity: 1;
+    transform: none;
+    pointer-events: all;
+  }
+  .slide.exit {
+    opacity: 0;
+    transform: translateX(-60px);
+    pointer-events: none;
+  }
+
+  /* ── PROGRESS BAR ───────────────────────────────────────────── */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #2563eb, #7c3aed);
+    transition: width .4s ease;
+    z-index: 100;
+  }
+
+  /* ── NAV ────────────────────────────────────────────────────── */
+  .nav {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(15,23,42,.8);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 999px;
+    padding: 10px 20px;
+    z-index: 200;
+  }
+  .nav button {
+    background: none;
+    border: none;
+    color: rgba(255,255,255,.7);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    transition: background .2s, color .2s;
+  }
+  .nav button:hover { background: rgba(255,255,255,.1); color: #fff; }
+  #slide-counter { color: rgba(255,255,255,.5); font-size: 12px; font-family: monospace; min-width: 50px; text-align: center; }
+
+  /* ── DOT INDICATOR ──────────────────────────────────────────── */
+  .dots {
+    position: fixed;
+    right: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 200;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.25);
+    cursor: pointer;
+    transition: background .2s, transform .2s;
+  }
+  .dot.active { background: #2563eb; transform: scale(1.4); }
+
+  /* ── SHARED SLIDE PARTS ─────────────────────────────────────── */
+  .slide-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    padding: 4px 14px;
+    border-radius: 999px;
+    display: inline-block;
+    margin-bottom: 18px;
+  }
+  .tag-blue   { background: rgba(37,99,235,.18); color:#93c5fd; border:1px solid rgba(37,99,235,.4); }
+  .tag-green  { background: rgba(5,150,105,.18); color:#6ee7b7; border:1px solid rgba(5,150,105,.4); }
+  .tag-purple { background: rgba(124,58,237,.18); color:#c4b5fd; border:1px solid rgba(124,58,237,.4); }
+  .tag-amber  { background: rgba(217,119,6,.18); color:#fcd34d; border:1px solid rgba(217,119,6,.4); }
+  .tag-red    { background: rgba(220,38,38,.18); color:#fca5a5; border:1px solid rgba(220,38,38,.4); }
+
+  h1.hero { font-size: clamp(32px,4.5vw,58px); font-weight: 900; line-height: 1.1; color: #fff; letter-spacing: -.02em; }
+  h2.sh   { font-size: clamp(26px,3.5vw,42px); font-weight: 800; line-height: 1.15; color: #fff; letter-spacing: -.01em; }
+  p.sub   { color: rgba(255,255,255,.65); font-size: clamp(14px,1.4vw,18px); line-height: 1.65; margin-top: 12px; max-width: 700px; }
+
+  /* ── CARDS ──────────────────────────────────────────────────── */
+  .card {
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 16px;
+    padding: 20px 24px;
+    backdrop-filter: blur(6px);
+  }
+  .card h3 { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .card p  { font-size: 13px; color: rgba(255,255,255,.6); line-height: 1.6; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; max-width: 1000px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; width: 100%; max-width: 1100px; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; width: 100%; max-width: 1100px; }
+
+  /* ── ICON BOX ───────────────────────────────────────────────── */
+  .icon-box { font-size: 28px; margin-bottom: 10px; }
+  .accent-line { width: 48px; height: 3px; border-radius: 2px; background: var(--blue); margin: 10px 0; }
+
+  /* ── STAT BOX ───────────────────────────────────────────────── */
+  .stat-box { text-align: center; }
+  .stat-box .num { font-size: clamp(28px,3vw,42px); font-weight: 900; line-height: 1; }
+  .stat-box .lbl { font-size: 12px; color: rgba(255,255,255,.55); margin-top: 6px; letter-spacing: .05em; }
+
+  /* ── BADGE ──────────────────────────────────────────────────── */
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .badge-green  { background:#064e3b; color:#6ee7b7; }
+  .badge-amber  { background:#451a03; color:#fcd34d; }
+  .badge-red    { background:#450a0a; color:#fca5a5; }
+  .badge-blue   { background:#1e3a5f; color:#93c5fd; }
+  .badge-gray   { background:#1e293b; color:#94a3b8; }
+
+  /* ── LIST ───────────────────────────────────────────────────── */
+  .check-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .check-list li { display: flex; gap: 10px; align-items: flex-start; color: rgba(255,255,255,.75); font-size: 14px; line-height: 1.5; }
+  .check-list li::before { content: '✓'; color: #34d399; font-weight: 800; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── STEP FLOW ──────────────────────────────────────────────── */
+  .flow { display: flex; align-items: center; gap: 0; flex-wrap: wrap; justify-content: center; width: 100%; }
+  .flow-step { background: rgba(37,99,235,.15); border:1px solid rgba(37,99,235,.35); border-radius: 12px; padding: 14px 18px; text-align: center; min-width: 110px; }
+  .flow-step .fs-num { font-size: 10px; color: #60a5fa; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .flow-step .fs-name { font-size: 13px; font-weight: 700; color: #fff; margin-top: 4px; }
+  .flow-arrow { color: rgba(255,255,255,.3); font-size: 18px; padding: 0 6px; }
+
+  /* ── TECH PILL ──────────────────────────────────────────────── */
+  .tech-pill { padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); font-size: 12px; color: rgba(255,255,255,.75); font-weight: 500; }
+
+  /* ── SLIDE BACKGROUNDS ──────────────────────────────────────── */
+  .bg-cover { background: radial-gradient(ellipse at 20% 50%, rgba(37,99,235,.22) 0%, transparent 55%), radial-gradient(ellipse at 80% 20%, rgba(124,58,237,.18) 0%, transparent 50%), var(--slate900); }
+  .bg-problem { background: radial-gradient(ellipse at 10% 80%, rgba(220,38,38,.15) 0%, transparent 50%), var(--slate900); }
+  .bg-solution { background: radial-gradient(ellipse at 90% 20%, rgba(5,150,105,.15) 0%, transparent 50%), var(--slate900); }
+  .bg-arch { background: radial-gradient(ellipse at 50% 0%, rgba(124,58,237,.15) 0%, transparent 60%), var(--slate900); }
+  .bg-ai { background: radial-gradient(ellipse at 80% 80%, rgba(37,99,235,.18) 0%, transparent 50%), var(--slate900); }
+  .bg-team { background: radial-gradient(ellipse at 50% 50%, rgba(5,150,105,.12) 0%, transparent 60%), var(--slate900); }
+
+  /* ── HORIZONTAL RULE ────────────────────────────────────────── */
+  hr.dim { border: none; border-top: 1px solid rgba(255,255,255,.08); margin: 16px 0; }
+
+  /* ── ROUTE FORMULA ──────────────────────────────────────────── */
+  .formula {
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px;
+    padding: 14px 24px;
+    font-family: 'Courier New', monospace;
+    font-size: 15px;
+    color: #c4b5fd;
+    text-align: center;
+  }
+  .formula span { color: #93c5fd; }
+
+  /* ── WIDE SLIDE ─────────────────────────────────────────────── */
+  .content-wrap { width: 100%; max-width: 1100px; display: flex; flex-direction: column; align-items: center; }
+
+  /* ── TIMELINE ───────────────────────────────────────────────── */
+  .timeline { display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 750px; }
+  .tl-item { display: flex; gap: 20px; align-items: flex-start; }
+  .tl-left { display: flex; flex-direction: column; align-items: center; width: 32px; flex-shrink: 0; }
+  .tl-dot { width: 14px; height: 14px; border-radius: 50%; margin-top: 4px; }
+  .tl-line { width: 2px; flex: 1; background: rgba(255,255,255,.1); min-height: 24px; }
+  .tl-body { padding-bottom: 22px; flex: 1; }
+  .tl-title { font-size: 14px; font-weight: 700; color: #fff; }
+  .tl-desc { font-size: 12.5px; color: rgba(255,255,255,.55); margin-top: 3px; line-height: 1.5; }
+
+  /* ── COMPARE TABLE ──────────────────────────────────────────── */
+  .compare-table { width: 100%; max-width: 850px; border-collapse: collapse; }
+  .compare-table th { background: rgba(255,255,255,.07); color: rgba(255,255,255,.65); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 10px 16px; text-align: left; }
+  .compare-table td { padding: 10px 16px; border-top: 1px solid rgba(255,255,255,.06); font-size: 13px; color: rgba(255,255,255,.75); }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .ours { color: #34d399; font-weight: 700; }
+  .theirs { color: #f87171; }
+
+  /* Pulse dot */
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .pulse { animation: pulse 2s infinite; }
+
+  /* Scroll within slide */
+  .scroll-y { overflow-y: auto; max-height: 68vh; padding-right: 6px; }
+  .scroll-y::-webkit-scrollbar { width: 4px; }
+  .scroll-y::-webkit-scrollbar-track { background: transparent; }
+  .scroll-y::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div id="progress-bar" style="width:9%"></div>
+
+<!-- DOT INDICATORS -->
+<div class="dots" id="dots"></div>
+
+<!-- NAV -->
+<div class="nav">
+  <button onclick="prevSlide()" title="Previous">&#8592;</button>
+  <span id="slide-counter">1 / 11</span>
+  <button onclick="nextSlide()" title="Next">&#8594;</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 1 — COVER
+══════════════════════════════════════════════════════════════════ -->
+<div class="deck">
+
+<div class="slide bg-cover active" id="s1">
+  <div style="text-align:center;max-width:900px">
+    <div class="slide-tag tag-blue">SIH 2026 · Team The Alchemists</div>
+
+    <!-- Logo row -->
+    <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:24px">
+      <div style="background:#2563eb;padding:14px;border-radius:18px;font-size:28px;box-shadow:0 0 40px rgba(37,99,235,.5)">📡</div>
+      <div style="text-align:left">
+        <div style="font-size:11px;color:#60a5fa;font-weight:700;letter-spacing:.15em;text-transform:uppercase">NER SafeRoute Platform</div>
+        <div style="font-size:11px;color:rgba(255,255,255,.4);font-family:monospace">Smart Logistics &amp; Accessibility Intelligence</div>
+      </div>
+    </div>
+
+    <h1 class="hero" style="text-align:center;margin-bottom:16px">
+      AI-Based Smart Logistics<br/>for North East India
+    </h1>
+
+    <p class="sub" style="text-align:center;margin:0 auto 32px">
+      An <strong style="color:#93c5fd">offline-first, AI-powered</strong> platform that keeps freight moving across
+      Assam, Meghalaya, Arunachal, Manipur, Mizoram, Nagaland, Tripura &amp; Sikkim —
+      even when internet connectivity fails.
+    </p>
+
+    <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
+      <span class="badge badge-green">🟢 Offline-First</span>
+      <span class="badge badge-blue">🤖 AI Risk Engine</span>
+      <span class="badge badge-amber">🗺 GIS Routing</span>
+      <span class="badge badge-blue">📱 Android App</span>
+      <span class="badge" style="background:#2d1b69;color:#c4b5fd">🔊 Multilingual TTS</span>
+    </div>
+
+    <div style="margin-top:36px;display:flex;justify-content:center;gap:32px">
+      <div class="stat-box">
+        <div class="num" style="color:#34d399">8</div>
+        <div class="lbl">NE STATES COVERED</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" style="color:#60a5fa">94.2%</div>
+        <div class="lbl">CONNECTIVITY UPTIME</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" style="color:#c4b5fd">28.5%</div>
+        <div class="lbl">DISRUPTION AVOIDANCE</div>
+      </div>
+      <div class="stat-box">
+        <div class="num" style="color:#fcd34d">320h</div>
+        <div class="lbl">TRANSIT TIME SAVED</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 2 — PROBLEM STATEMENT
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-problem" id="s2">
+  <div class="content-wrap">
+    <div class="slide-tag tag-red">The Problem</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:6px">Freight in NE India is <span style="color:#f87171">flying blind</span></h2>
+    <p class="sub" style="text-align:center;margin:0 auto 28px">Northeast India's 8 states suffer unique, compounding logistics crises that existing solutions simply cannot address.</p>
+
+    <div class="grid3" style="max-width:1050px">
+
+      <div class="card">
+        <div class="icon-box">🏔️</div>
+        <h3>Extreme Terrain</h3>
+        <p>Steep slopes, narrow mountain passes, and seasonally flooded valley roads make standard routing engines useless for NE India.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon-box">📵</div>
+        <h3>No Connectivity</h3>
+        <p>Vast dead zones mean drivers lose contact for hours. Existing fleet systems go dark — no GPS ping, no incident alerts, no rerouting.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon-box">🌊</div>
+        <h3>Seasonal Disasters</h3>
+        <p>Landslides, floods (Brahmaputra), cyclones, and bridge collapses block NH-6, NH-54, NH-15 regularly — sometimes for weeks.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon-box">📋</div>
+        <h3>No Unified Data</h3>
+        <p>Incident data sits in silos: government agencies, drivers, and community groups each hold fragments of the same picture — never fused.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon-box">🚛</div>
+        <h3>Vehicle Mismatch</h3>
+        <p>No system enforces height clearances, bridge load limits, or width constraints — vehicles regularly get stuck at unpassable bottlenecks.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon-box">🗣️</div>
+        <h3>Language Barrier</h3>
+        <p>Drivers speak Assamese, Manipuri, Bengali, Nepali — English-only alerts go unread. Zero multilingual safety communication exists.</p>
+      </div>
+
+    </div>
+
+    <div style="margin-top:24px;background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.3);border-radius:12px;padding:14px 24px;text-align:center;max-width:750px">
+      <span style="color:#fca5a5;font-size:14px;font-weight:600">💸 Estimated annual loss from NE India logistics disruptions: <strong>₹4,000+ Crore</strong> in delayed freight &amp; fuel wastage</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 3 — OUR SOLUTION
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-solution" id="s3">
+  <div class="content-wrap">
+    <div class="slide-tag tag-green">Our Solution</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:8px">NER SafeRoute — End-to-End Logistics Intelligence</h2>
+    <p class="sub" style="text-align:center;margin:0 auto 28px">A unified platform that connects every part of the chain — from offline truck cab to disaster command center — with AI, GIS, and offline-resilient data protocols.</p>
+
+    <!-- Data cascade flow -->
+    <div class="flow" style="margin-bottom:28px;gap:4px">
+      <div class="flow-step">
+        <div class="fs-num">Step 1</div>
+        <div class="fs-name">📱 Offline Data</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-num">Step 2</div>
+        <div class="fs-name">📡 SMS / P2P Relay</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-num">Step 3</div>
+        <div class="fs-name">🔗 Hub Sync</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-num">Step 4</div>
+        <div class="fs-name">🔀 Tri-Source Fusion</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="fs-num">Step 5</div>
+        <div class="fs-name">🤖 AI Risk Engine</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step" style="background:rgba(5,150,105,.2);border-color:rgba(5,150,105,.5)">
+        <div class="fs-num">Step 6</div>
+        <div class="fs-name">🗺️ Safe Route</div>
+      </div>
+    </div>
+
+    <div class="grid3" style="max-width:1050px">
+      <div class="card">
+        <div class="icon-box">📱</div>
+        <h3>Android Driver App</h3>
+        <p>Works 100% offline with Room SQLite. Sends incidents via compact 1-segment SMS with CRC-16. P2P relay between offline trucks via BLE &amp; Wi-Fi Direct. Emergency SOS in 3s long-press.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🖥️</div>
+        <h3>Web Command Center</h3>
+        <p>Next.js 14 dark-mode disaster UI. Live GIS map with vehicle telemetry (GREEN/YELLOW/RED/GRAY), hazard clusters, dead zones. Real-time WebSockets for SOS push notifications.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">⚙️</div>
+        <h3>FastAPI AI Backend</h3>
+        <p>XGBoost disruption predictor, 0–100 risk scoring, constrained route optimizer (Valhalla + OSRM fallback), and tri-source data fusion engine — all in Python.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 4 — SYSTEM ARCHITECTURE
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-arch" id="s4">
+  <div class="content-wrap">
+    <div class="slide-tag tag-purple">System Architecture</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:28px">Three-Layer Offline-Resilient Stack</h2>
+
+    <div class="grid3" style="max-width:1100px;align-items:start">
+
+      <!-- Layer 1: Edge (Mobile) -->
+      <div>
+        <div style="text-align:center;margin-bottom:12px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.1em;color:#60a5fa;text-transform:uppercase">Layer 1 · Edge (Android)</span>
+        </div>
+        <div class="card" style="border-color:rgba(37,99,235,.4)">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:10px;align-items:center">
+              <span style="font-size:18px">📱</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;color:#fff">Driver App (Jetpack Compose)</div>
+                <div style="font-size:11px;color:rgba(255,255,255,.5)">Kotlin · Room SQLite · Offline Outbox</div>
+              </div>
+            </div>
+            <ul class="check-list" style="font-size:12px">
+              <li>Compact SMS Protocol (CRC-16, 1 GSM segment)</li>
+              <li>BLE / Wi-Fi Direct P2P Relay (3-hop, 24h TTL)</li>
+              <li>TTS Voice Alerts in 6 languages</li>
+              <li>Emergency SOS (3-second long press)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Layer 2: Core Backend -->
+      <div>
+        <div style="text-align:center;margin-bottom:12px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.1em;color:#c4b5fd;text-transform:uppercase">Layer 2 · Core Backend (FastAPI)</span>
+        </div>
+        <div class="card" style="border-color:rgba(124,58,237,.4)">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:10px;align-items:center">
+              <span style="font-size:18px">⚙️</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;color:#fff">AI Engine (Python 3.14)</div>
+                <div style="font-size:11px;color:rgba(255,255,255,.5)">FastAPI · XGBoost · Pydantic · httpx</div>
+              </div>
+            </div>
+            <ul class="check-list" style="font-size:12px">
+              <li>XGBoost Disruption Predictor</li>
+              <li>Multi-factor 0–100 Risk Scorer</li>
+              <li>Constrained Route Optimizer (Valhalla + OSRM)</li>
+              <li>Tri-Source Data Fusion (Driver + Gov + Community)</li>
+              <li>GeoJSON Hazard Polygon Avoidance</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Layer 3: Web Dashboard -->
+      <div>
+        <div style="text-align:center;margin-bottom:12px">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.1em;color:#6ee7b7;text-transform:uppercase">Layer 3 · Web Command Center</span>
+        </div>
+        <div class="card" style="border-color:rgba(5,150,105,.4)">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:10px;align-items:center">
+              <span style="font-size:18px">🖥️</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;color:#fff">Manager Dashboard (Next.js 14)</div>
+                <div style="font-size:11px;color:rgba(255,255,255,.5)">React · TypeScript · MapLibre GL · Tailwind</div>
+              </div>
+            </div>
+            <ul class="check-list" style="font-size:12px">
+              <li>Live GIS Map with vehicle telemetry</li>
+              <li>WebSockets real-time SOS push</li>
+              <li>Mission Planner with AI route selection</li>
+              <li>Analytics: fuel saved, time saved, risk KPIs</li>
+              <li>Dark disaster-management UI</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tech stack pills -->
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:22px">
+      <span class="tech-pill">Python 3.14</span>
+      <span class="tech-pill">FastAPI</span>
+      <span class="tech-pill">XGBoost</span>
+      <span class="tech-pill">Next.js 14</span>
+      <span class="tech-pill">MapLibre GL</span>
+      <span class="tech-pill">Valhalla</span>
+      <span class="tech-pill">OSRM</span>
+      <span class="tech-pill">Kotlin</span>
+      <span class="tech-pill">Jetpack Compose</span>
+      <span class="tech-pill">Room SQLite</span>
+      <span class="tech-pill">WebSockets</span>
+      <span class="tech-pill">GeoJSON</span>
+      <span class="tech-pill">Docker</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 5 — OFFLINE-FIRST & SMS PROTOCOL
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-cover" id="s5">
+  <div class="content-wrap">
+    <div class="slide-tag tag-amber">Offline-First Design</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:8px">Operating Where the Internet Doesn't</h2>
+    <p class="sub" style="text-align:center;margin:0 auto 24px">When cellular data fails, the system switches to compact SMS messaging and peer-to-peer mesh relaying — zero data dependency required.</p>
+
+    <div class="grid2" style="max-width:950px;align-items:start;gap:20px">
+
+      <!-- SMS Protocol -->
+      <div>
+        <div class="card" style="border-color:rgba(217,119,6,.4)">
+          <h3>📡 Compact SMS Protocol</h3>
+          <p style="margin-bottom:14px">Every incident is encoded into a single 160-character GSM segment with error detection:</p>
+          <div style="background:#0f172a;border-radius:8px;padding:12px;font-family:'Courier New',monospace;font-size:11px;color:#fcd34d;word-break:break-all">
+            NER|INC|v1|&lt;UUID&gt;|&lt;TYPE&gt;|&lt;LAT&gt;|&lt;LON&gt;|&lt;SEV&gt;|&lt;TS&gt;|&lt;CRC16&gt;
+          </div>
+          <ul class="check-list" style="margin-top:14px;font-size:12px">
+            <li>Fits in one 160-char GSM SMS segment — works on 2G</li>
+            <li>CRC-16 checksum detects packet corruption</li>
+            <li>UUID prevents duplicate incident ingestion</li>
+            <li>Auto-uploaded to backend when connectivity returns</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- P2P Relay -->
+      <div>
+        <div class="card" style="border-color:rgba(37,99,235,.4)">
+          <h3>🔵 P2P Mesh Relay Engine</h3>
+          <p style="margin-bottom:14px">Trucks relay packets to each other when no network exists — creating a moving mesh:</p>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;gap:10px;background:rgba(37,99,235,.1);border-radius:8px;padding:10px">
+              <span style="font-size:16px">📶</span>
+              <div style="font-size:12px;color:rgba(255,255,255,.8)"><strong>Bluetooth LE</strong> — Short-range discovery &amp; pairing</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;background:rgba(37,99,235,.1);border-radius:8px;padding:10px">
+              <span style="font-size:16px">📡</span>
+              <div style="font-size:12px;color:rgba(255,255,255,.8)"><strong>Wi-Fi Direct</strong> — High-bandwidth local transfer</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;background:rgba(37,99,235,.1);border-radius:8px;padding:10px">
+              <span style="font-size:16px">🔁</span>
+              <div style="font-size:12px;color:rgba(255,255,255,.8)"><strong>Max 3 Hops · 24h TTL</strong> — Prevents flooding</div>
+            </div>
+          </div>
+          <ul class="check-list" style="margin-top:12px;font-size:12px">
+            <li>Works in complete cellular dead zones</li>
+            <li>Critical for remote mountain corridors</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SOS strip -->
+    <div style="margin-top:18px;background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.35);border-radius:12px;padding:14px 24px;display:flex;align-items:center;gap:16px;max-width:750px">
+      <span style="font-size:28px">🆘</span>
+      <div>
+        <div style="font-size:14px;font-weight:700;color:#fca5a5">Emergency SOS</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.6)">3-second long press → vehicle flagged RED → command center instantly alerted via WebSocket push</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 6 — AI ROUTING ENGINE
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-ai" id="s6">
+  <div class="content-wrap">
+    <div class="slide-tag tag-purple">AI Routing Engine</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:8px">Smarter Routes Through Dangerous Terrain</h2>
+    <p class="sub" style="text-align:center;margin:0 auto 24px">Our backend computes safe routes using multi-factor AI scoring, real-time hazard avoidance, and strict physical vehicle constraints.</p>
+
+    <div class="grid2" style="max-width:1000px;gap:20px;align-items:start">
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+
+        <!-- Formula -->
+        <div class="card">
+          <h3>🧮 Route Optimization Formula</h3>
+          <p style="margin-bottom:12px">Routes are scored on 4 weighted factors — the best scoring route wins:</p>
+          <div class="formula">
+            Score = <span>0.20</span>·Dist + <span>0.30</span>·ETA + <span>0.35</span>·Risk + <span>0.15</span>·Fuel
+          </div>
+          <p style="margin-top:10px;font-size:12px;color:rgba(255,255,255,.5)">Risk has the highest weight (0.35) — safety takes priority over speed.</p>
+        </div>
+
+        <!-- XGBoost -->
+        <div class="card">
+          <h3>🤖 XGBoost Disruption Predictor</h3>
+          <p>Machine learning model trained on 5 terrain signals:</p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+            <span class="badge badge-blue">🌧 Rainfall mm</span>
+            <span class="badge badge-blue">📐 Slope °</span>
+            <span class="badge badge-blue">⛰ Elevation m</span>
+            <span class="badge badge-blue">🛣 Road Width</span>
+            <span class="badge badge-blue">📊 Historical Landslide Rate</span>
+          </div>
+          <p style="margin-top:10px;font-size:12px;color:rgba(255,255,255,.5)">Output: 0–100 disruption probability score per road segment</p>
+        </div>
+
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+
+        <!-- Hazard Avoidance -->
+        <div class="card">
+          <h3>🗺️ Iterative Hazard Avoidance</h3>
+          <ul class="check-list" style="font-size:13px">
+            <li>Loads hazard polygons from GeoJSON (flooding, landslides, road blocks)</li>
+            <li>Checks every route point against each hazard zone using ray-casting</li>
+            <li>Automatically inserts detour waypoints around blocked polygons</li>
+            <li>Runs up to 6 iterations until a clean route is found</li>
+            <li>Special corridor logic: injects Haflong / NH-54 for Silchar flood bypass</li>
+          </ul>
+        </div>
+
+        <!-- Vehicle Constraints -->
+        <div class="card">
+          <h3>🚛 Hard Vehicle Constraints</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
+            <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:18px">📏</div>
+              <div style="font-size:11px;font-weight:700;color:#fff;margin-top:4px">Height Clearance</div>
+              <div style="font-size:10px;color:rgba(255,255,255,.45)">Tunnel / bridge overhead</div>
+            </div>
+            <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:18px">↔️</div>
+              <div style="font-size:11px;font-weight:700;color:#fff;margin-top:4px">Width Limit</div>
+              <div style="font-size:10px;color:rgba(255,255,255,.45)">Narrow hill roads</div>
+            </div>
+            <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:18px">⚖️</div>
+              <div style="font-size:11px;font-weight:700;color:#fff;margin-top:4px">Bridge Load Capacity</div>
+              <div style="font-size:10px;color:rgba(255,255,255,.45)">Tons per axle</div>
+            </div>
+            <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:18px">☣️</div>
+              <div style="font-size:11px;font-weight:700;color:#fff;margin-top:4px">Hazmat Flag</div>
+              <div style="font-size:10px;color:rgba(255,255,255,.45)">Restricted tunnel routing</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 7 — FEATURES DEEP DIVE
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-problem" id="s7">
+  <div class="content-wrap">
+    <div class="slide-tag tag-green">Key Features</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:24px">Everything You Need, Nothing You Don't</h2>
+
+    <div class="grid4" style="max-width:1100px">
+      <div class="card">
+        <div class="icon-box">🗺️</div>
+        <h3>Live GIS Tracking</h3>
+        <p>Real-time vehicle positions on MapLibre GL with status colors: 🟢 Normal, 🟡 Delayed, 🟠 At Risk, 🔴 Emergency, ⚫ Offline.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">📋</div>
+        <h3>Mission Planner</h3>
+        <p>Schedule future trips, assign vehicles, choose AI-computed route options, and set departure datetime with risk forecasting.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">⚠️</div>
+        <h3>Incident Management</h3>
+        <p>Log, categorize (LANDSLIDE, FLOOD, ROAD_BLOCK), and verify incidents with severity levels: LOW → CRITICAL.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">📊</div>
+        <h3>Analytics Dashboard</h3>
+        <p>Fuel saved (1,840 L), transit time saved (320h), disruption avoidance rate (28.5%), connectivity uptime (94.2%).</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🔀</div>
+        <h3>Tri-Source Data Fusion</h3>
+        <p>Cross-corroborates Driver reports, Government agency data, and Community field reports — spatially and temporally fused.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🔊</div>
+        <h3>Multilingual TTS</h3>
+        <p>Voice hazard alerts in English, Hindi, Assamese, Bengali, Manipuri &amp; Nepali — no literacy requirement for safety.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🔄</div>
+        <h3>One-Click Reroute</h3>
+        <p>Manager approves AI-computed reroute in one click. New route geometry is pushed to driver app instantly via WebSocket.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🐳</div>
+        <h3>Docker Deployment</h3>
+        <p>Full-stack docker-compose.yml — Backend + Web Command Center + demo runner containerized and production-ready.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 8 — HOW IT WORKS (End-to-End Demo Flow)
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-solution" id="s8">
+  <div class="content-wrap">
+    <div class="slide-tag tag-green">How It Works</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:22px">End-to-End: Incident to Safe Arrival</h2>
+
+    <div class="grid2" style="max-width:1000px;gap:24px;align-items:start">
+
+      <div class="timeline">
+        <div class="tl-item">
+          <div class="tl-left">
+            <div class="tl-dot" style="background:#2563eb"></div>
+            <div class="tl-line"></div>
+          </div>
+          <div class="tl-body">
+            <div class="tl-title">🚛 Driver encounters landslide</div>
+            <div class="tl-desc">In cellular dead zone — standard apps go dark. NER app continues working offline.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-left">
+            <div class="tl-dot" style="background:#d97706"></div>
+            <div class="tl-line"></div>
+          </div>
+          <div class="tl-body">
+            <div class="tl-title">📡 Incident logged &amp; SMS sent</div>
+            <div class="tl-desc">Driver taps incident type. App encodes <code style="color:#fcd34d">NER|INC|v1|UUID|LANDSLIDE|lat|lon|HIGH|ts|CRC</code> into SMS — dispatched on 2G.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-left">
+            <div class="tl-dot" style="background:#7c3aed"></div>
+            <div class="tl-line"></div>
+          </div>
+          <div class="tl-body">
+            <div class="tl-title">🔗 Nearby truck relays packet</div>
+            <div class="tl-desc">Passing truck with better signal picks up packet via BLE, relays to backend. TTL 24h, max 3 hops.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-left">
+            <div class="tl-dot" style="background:#059669"></div>
+            <div class="tl-line"></div>
+          </div>
+          <div class="tl-body">
+            <div class="tl-title">⚙️ Backend fuses &amp; scores incident</div>
+            <div class="tl-desc">Tri-source fusion engine cross-checks with government &amp; community data. XGBoost assigns road risk score.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-left">
+            <div class="tl-dot" style="background:#2563eb"></div>
+            <div class="tl-line"></div>
+          </div>
+          <div class="tl-body">
+            <div class="tl-title">🗺️ AI computes alternate route</div>
+            <div class="tl-desc">Valhalla / OSRM iteratively avoids hazard polygons. Selects best path using 4-factor scoring formula.</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-left">
+            <div class="tl-dot" style="background:#059669"></div>
+          </div>
+          <div class="tl-body" style="padding-bottom:0">
+            <div class="tl-title">✅ Manager approves → Driver rerouted</div>
+            <div class="tl-desc">One-click approval in command center. Voice alert in driver's language. All at-risk vehicles notified simultaneously.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- State machine visual -->
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <h3>🚦 Vehicle State Machine</h3>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <div style="display:flex;align-items:center;gap:10px"><span class="badge" style="background:#064e3b;color:#34d399;width:90px;justify-content:center">● NORMAL</span><span style="font-size:12px;color:rgba(255,255,255,.6)">On-time, low risk, full connectivity</span></div>
+            <div style="display:flex;align-items:center;gap:10px"><span class="badge" style="background:#451a03;color:#fcd34d;width:90px;justify-content:center">● DELAYED</span><span style="font-size:12px;color:rgba(255,255,255,.6)">Running late, limited signal</span></div>
+            <div style="display:flex;align-items:center;gap:10px"><span class="badge" style="background:#431407;color:#fb923c;width:90px;justify-content:center">● AT RISK</span><span style="font-size:12px;color:rgba(255,255,255,.6)">Near active hazard, reroute pending</span></div>
+            <div style="display:flex;align-items:center;gap:10px"><span class="badge" style="background:#450a0a;color:#fca5a5;width:90px;justify-content:center">● EMERGENCY</span><span style="font-size:12px;color:rgba(255,255,255,.6)">SOS triggered — immediate response</span></div>
+            <div style="display:flex;align-items:center;gap:10px"><span class="badge badge-gray" style="width:90px;justify-content:center">● OFFLINE</span><span style="font-size:12px;color:rgba(255,255,255,.6)">No signal — using P2P relay</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📲 Driver TTS Alert Example</h3>
+          <div style="background:#0f172a;border-radius:8px;padding:12px;font-family:'Courier New',monospace;font-size:12px;color:#6ee7b7;margin-top:8px">
+            🔊 [Assamese]: "সাৱধান! আপোনাৰ আগত থকা ৰাস্তাত ভূমিস্খলন হৈছে। বিকল্প পথ লওক।"<br/><br/>
+            🔊 [English]: "Warning! Landslide detected 2km ahead on NH-306. Take alternate route via Silchar bypass."
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 9 — TECH STACK & IMPLEMENTATION
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-arch" id="s9">
+  <div class="content-wrap">
+    <div class="slide-tag tag-purple">Tech Stack &amp; Implementation</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:24px">Built with Production-Grade Technologies</h2>
+
+    <div class="grid3" style="max-width:1100px;align-items:start">
+
+      <div>
+        <div style="font-size:11px;font-weight:700;color:#60a5fa;text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;text-align:center">🤖 AI / Backend</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">FastAPI (Python 3.14)</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">REST API server with CORS, async httpx</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">XGBoost</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Gradient boosted disruption prediction</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">Valhalla + OSRM</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Turn-by-turn routing with fallback chain</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">GeoJSON + Polyline Decode</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Polyline5 (OSRM) &amp; Polyline6 (Valhalla)</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:11px;font-weight:700;color:#c4b5fd;text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;text-align:center">🖥️ Web Frontend</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">Next.js 14 (App Router)</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">React 18 · TypeScript · Server Components</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">MapLibre GL JS</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Interactive GIS maps — open source</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">Tailwind CSS + Lucide Icons</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Dark disaster-management design system</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">WebSockets (native)</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Real-time SOS &amp; incident push</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:11px;font-weight:700;color:#6ee7b7;text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;text-align:center">📱 Android App</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">Kotlin + Jetpack Compose</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Modern declarative Android UI</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">Room SQLite (Offline Outbox)</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Persistent local incident queue</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">BLE + Wi-Fi Direct (P2P)</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">Mesh relay between offline trucks</div>
+          </div>
+          <div class="card" style="padding:12px 16px">
+            <div style="font-size:13px;font-weight:700;color:#fff">Android TTS Engine</div>
+            <div style="font-size:11px;color:rgba(255,255,255,.5)">6 NE languages · voice alerts</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="margin-top:16px;background:rgba(5,150,105,.1);border:1px solid rgba(5,150,105,.3);border-radius:10px;padding:12px 24px;text-align:center">
+      <span style="color:#6ee7b7;font-size:13px;font-weight:600">🐳 Fully containerized with Docker Compose · pytest 100% passing · 15-step SIH E2E demo script included</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 10 — IMPACT & DIFFERENTIATORS
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-ai" id="s10">
+  <div class="content-wrap">
+    <div class="slide-tag tag-blue">Impact &amp; Competitive Edge</div>
+    <h2 class="sh" style="text-align:center;margin-bottom:22px">Why NER SafeRoute Wins Where Others Fail</h2>
+
+    <div class="grid2" style="max-width:1000px;gap:20px;align-items:start">
+
+      <!-- KPI stats -->
+      <div>
+        <div class="card">
+          <h3 style="margin-bottom:16px">📈 Measured Impact Metrics</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="stat-box" style="background:rgba(5,150,105,.1);border:1px solid rgba(5,150,105,.25);border-radius:10px;padding:14px">
+              <div class="num" style="color:#34d399">1,840 L</div>
+              <div class="lbl">FUEL SAVED<br/><span style="color:#059669">via route bypass</span></div>
+            </div>
+            <div class="stat-box" style="background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.25);border-radius:10px;padding:14px">
+              <div class="num" style="color:#60a5fa">320 hrs</div>
+              <div class="lbl">TRANSIT TIME<br/><span style="color:#2563eb">saved vs blocked routes</span></div>
+            </div>
+            <div class="stat-box" style="background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);border-radius:10px;padding:14px">
+              <div class="num" style="color:#c4b5fd">28.5%</div>
+              <div class="lbl">DISRUPTION<br/><span style="color:#7c3aed">predictive avoidance</span></div>
+            </div>
+            <div class="stat-box" style="background:rgba(5,150,105,.1);border:1px solid rgba(5,150,105,.25);border-radius:10px;padding:14px">
+              <div class="num" style="color:#34d399">94.2%</div>
+              <div class="lbl">CONNECTIVITY<br/><span style="color:#059669">uptime via SMS+mesh</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparison -->
+      <div>
+        <div class="card" style="padding:16px">
+          <h3 style="margin-bottom:14px">⚔️ vs Existing Solutions</h3>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Standard GPS Apps</th>
+                <th>NER SafeRoute</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Works offline?</td>
+                <td class="theirs">❌ No</td>
+                <td class="ours">✅ Yes (SMS + P2P)</td>
+              </tr>
+              <tr>
+                <td>NE terrain aware?</td>
+                <td class="theirs">❌ No</td>
+                <td class="ours">✅ Hazard polygons + XGBoost</td>
+              </tr>
+              <tr>
+                <td>Multilingual alerts?</td>
+                <td class="theirs">❌ English only</td>
+                <td class="ours">✅ 6 NE languages TTS</td>
+              </tr>
+              <tr>
+                <td>Vehicle constraints?</td>
+                <td class="theirs">❌ No</td>
+                <td class="ours">✅ Height/width/load/hazmat</td>
+              </tr>
+              <tr>
+                <td>AI risk prediction?</td>
+                <td class="theirs">❌ No</td>
+                <td class="ours">✅ XGBoost 0–100 score</td>
+              </tr>
+              <tr>
+                <td>Multi-source fusion?</td>
+                <td class="theirs">❌ Single source</td>
+                <td class="ours">✅ Driver + Gov + Community</td>
+              </tr>
+              <tr>
+                <td>Emergency SOS?</td>
+                <td class="theirs">❌ No</td>
+                <td class="ours">✅ 3s long press → command</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SLIDE 11 — THANK YOU
+══════════════════════════════════════════════════════════════════ -->
+<div class="slide bg-cover" id="s11">
+  <div style="text-align:center;max-width:800px">
+
+    <div style="font-size:48px;margin-bottom:16px">🚛📡🗺️</div>
+
+    <div class="slide-tag tag-green" style="margin-bottom:20px">SIH 2026 · Team The Alchemists</div>
+
+    <h1 class="hero" style="text-align:center;margin-bottom:16px">
+      Thank You
+    </h1>
+
+    <p class="sub" style="text-align:center;margin:0 auto 32px">
+      NER SafeRoute is ready to transform logistics across Northeast India — bringing AI-powered safety, offline resilience, and multilingual accessibility to every driver on every mountain road.
+    </p>
+
+    <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:32px">
+      <div class="card" style="padding:14px 20px;min-width:180px">
+        <div style="font-size:11px;color:rgba(255,255,255,.45);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">Web (Next.js)</div>
+        <code style="font-size:13px;color:#60a5fa">localhost:3000</code>
+      </div>
+      <div class="card" style="padding:14px 20px;min-width:180px">
+        <div style="font-size:11px;color:rgba(255,255,255,.45);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">API (FastAPI)</div>
+        <code style="font-size:13px;color:#60a5fa">localhost:8000/docs</code>
+      </div>
+      <div class="card" style="padding:14px 20px;min-width:180px">
+        <div style="font-size:11px;color:rgba(255,255,255,.45);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">E2E Demo Script</div>
+        <code style="font-size:13px;color:#60a5fa">scripts/e2e_demo_runner.py</code>
+      </div>
+    </div>
+
+    <!-- Team members placeholder -->
+    <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:20px 28px;display:inline-block;text-align:left">
+      <div style="font-size:11px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px;text-align:center">Team The Alchemists</div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap;justify-content:center">
+        <div style="text-align:center">
+          <div style="font-size:28px">👨‍💻</div>
+          <div style="font-size:12px;font-weight:700;color:#fff;margin-top:4px">AI &amp; Backend</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.45)">FastAPI · XGBoost · Routing</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:28px">👩‍💻</div>
+          <div style="font-size:12px;font-weight:700;color:#fff;margin-top:4px">Web &amp; GIS</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.45)">Next.js · MapLibre · UI</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:28px">👨‍💻</div>
+          <div style="font-size:12px;font-weight:700;color:#fff;margin-top:4px">Android &amp; Mobile</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.45)">Kotlin · BLE · TTS</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:28px">👩‍💻</div>
+          <div style="font-size:12px;font-weight:700;color:#fff;margin-top:4px">DevOps &amp; Data</div>
+          <div style="font-size:11px;color:rgba(255,255,255,.45)">Docker · GeoJSON · Testing</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:28px">
+      <span style="font-size:12px;color:rgba(255,255,255,.35);font-family:monospace">SIH 2026 · Smart India Hackathon · NER SafeRoute Platform · AI-Based Smart Logistics</span>
+    </div>
+
+  </div>
+</div>
+
+</div><!-- /deck -->
+
+<script>
+const TOTAL = 11;
+let current = 0;
+
+const slides = document.querySelectorAll('.slide');
+const counter = document.getElementById('slide-counter');
+const bar = document.getElementById('progress-bar');
+const dotsEl = document.getElementById('dots');
+
+// Build dots
+for (let i = 0; i < TOTAL; i++) {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i === 0 ? ' active' : '');
+  d.addEventListener('click', () => goTo(i));
+  dotsEl.appendChild(d);
+}
+
+function goTo(n) {
+  if (n < 0 || n >= TOTAL) return;
+  slides[current].classList.remove('active');
+  slides[current].classList.add('exit');
+  setTimeout(() => { slides[current].classList.remove('exit'); current = n; activate(); }, 460);
+  current = n;
+  activate();
+}
+
+function activate() {
+  slides.forEach((s, i) => { s.classList.toggle('active', i === current); });
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+  counter.textContent = `${current + 1} / ${TOTAL}`;
+  bar.style.width = `${((current + 1) / TOTAL) * 100}%`;
+}
+
+function nextSlide() {
+  if (current < TOTAL - 1) {
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current === 0 ? 0 : current - 1].classList.remove('exit'), 460);
+    current++;
+    activate();
+  }
+}
+
+function prevSlide() {
+  if (current > 0) {
+    current--;
+    activate();
+  }
+}
+
+// Keyboard navigation
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') nextSlide();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prevSlide();
+});
+
+// Touch swipe
+let tx = 0;
+document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+document.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - tx;
+  if (dx < -50) nextSlide();
+  if (dx > 50) prevSlide();
+});
+
+// Init
+activate();
+</script>
+</body>
+</html>

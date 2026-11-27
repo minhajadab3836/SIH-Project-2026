@@ -101638,6 +101638,44 @@
           ]
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_type": "flood",
+        "severity": "HIGH",
+        "name": "Shillong Urban Flooding",
+        "road": "NH-6",
+        "state": "Meghalaya",
+        "description": "Heavy rainfall causing urban flooding in Shillong city center"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              91.84,
+              25.54
+            ],
+            [
+              91.92,
+              25.54
+            ],
+            [
+              91.92,
+              25.6
+            ],
+            [
+              91.84,
+              25.6
+            ],
+            [
+              91.84,
+              25.54
+            ]
+          ]
+        ]
+      }
     }
   ]
 }
